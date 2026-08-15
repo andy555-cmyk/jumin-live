@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>실시간 의견 대시보드 — 워크숍 · 회의</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#151b23; --panel2:#1b232d; --line:#2a3441;
+  --tx:#e8edf3; --tx2:#9aa7b6; --tx3:#6b7887;
+  --ac:#4da3ff; --ok:#2fbf71; --warn:#f0a83c; --bad:#f2585b; --pu:#c07af0;
+  --fs:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--tx);font-size:var(--fs);
+  font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+body.tv{--fs:21px}
+button,input,textarea{font-family:inherit;font-size:inherit}
+button{cursor:pointer}
+
+/* ---------- 공통 부품 ---------- */
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.5em;
+  padding:.5em .95em;font-weight:600;font-size:.88em;transition:.12s;white-space:nowrap}
+.btn:hover{background:#25303c;border-color:#3b4757}
+.btn.primary{background:var(--ac);border-color:var(--ac);color:#07131f}
+.btn.primary:hover{background:#6cb4ff}
+.btn.stop{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn.sm{padding:.3em .6em;font-size:.78em;border-radius:.4em}
+.badge{display:inline-flex;align-items:center;gap:.4em;background:var(--panel2);border:1px solid var(--line);
+  border-radius:2em;padding:.35em .85em;font-size:.82em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.badge b{font-size:1.15em;font-weight:700}
+.badge.good{border-color:rgba(47,191,113,.5)} .badge.good b{color:var(--ok)}
+.badge.warn{border-color:rgba(240,168,60,.5)} .badge.warn b{color:var(--warn)}
+.badge.bad{border-color:rgba(242,88,91,.5)}   .badge.bad b{color:var(--bad)}
+.lvl{display:inline-block;width:4.5em;height:.55em;background:var(--bg);border:1px solid var(--line);border-radius:1em;overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:var(--ok);border-radius:1em;transition:width .08s linear}
+.lvl i.hot{background:var(--warn)}
+#bMic.dead{border-color:var(--bad)} #bMic.dead #lvlTx{color:var(--bad)!important;font-weight:800}
+#bMic.talking{border-color:var(--ok)}
+.dot{width:.62em;height:.62em;border-radius:50%;background:var(--tx3);flex:0 0 auto}
+.dot.live{background:var(--bad);animation:pulse 1.1s infinite}
+.dot.sim{background:var(--warn);animation:pulse 1.1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.spacer{flex:1}
+
+/* ---------- 머리 ---------- */
+header{flex:0 0 auto;background:var(--panel);border-bottom:1px solid var(--line);
+  padding:.6em 1.1em;display:flex;align-items:center;gap:.9em;flex-wrap:wrap}
+.brand{font-weight:800;font-size:1.1em;letter-spacing:-.02em}
+.brand small{display:block;font-weight:500;font-size:.6em;color:var(--tx3)}
+.modesw{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:.55em;overflow:hidden}
+.modesw button{background:none;border:none;color:var(--tx3);padding:.5em 1.1em;font-weight:800;font-size:.88em}
+.modesw button.on{background:var(--ac);color:#07131f}
+.field{display:flex;align-items:center;gap:.4em}
+.field label{color:var(--tx3);font-size:.8em;white-space:nowrap}
+.field input{background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  border-radius:.4em;padding:.35em .6em;font-size:.88em;width:9em}
+.field input.sm{width:3.2em;text-align:center}
+
+/* ---------- 단계 띠 ---------- */
+#stagebar{flex:0 0 auto;background:var(--panel2);border-bottom:1px solid var(--line);
+  padding:.5em 1.1em;display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+.stg{background:transparent;border:1px solid var(--line);color:var(--tx3);border-radius:2em;
+  padding:.35em .95em;font-size:.85em;font-weight:700}
+.stg.on{background:var(--ac);border-color:var(--ac);color:#07131f}
+.stg.done{color:var(--ok);border-color:rgba(47,191,113,.45)}
+.arrow{color:var(--tx3);font-size:.8em}
+#timer{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:800;font-size:1.15em;
+  background:var(--panel);border:1px solid var(--line);border-radius:.5em;padding:.25em .8em}
+#timer.over{background:rgba(242,88,91,.18);border-color:var(--bad);color:var(--bad);animation:pulse 1.2s infinite}
+#topic{flex:0 0 auto;background:var(--panel);border-bottom:1px solid var(--line);padding:.55em 1.1em;
+  display:flex;align-items:center;gap:.7em}
+#topic .lb{font-size:.72em;color:var(--tx3);font-weight:700;flex:0 0 auto}
+#topicTx{flex:1;font-size:1.15em;font-weight:700;color:var(--ac);outline:none;padding:.1em .3em;border-radius:.3em}
+#topicTx:focus{background:var(--panel2)}
+#topicTx:empty:before{content:"여기를 눌러 지금 던진 질문·안건을 적으십시오";color:var(--tx3);font-weight:500;font-size:.85em}
+
+/* ---------- 본문 ---------- */
+main{flex:1;display:grid;grid-template-columns:1.3fr 1fr;gap:1px;background:var(--line);min-height:0}
+section{background:var(--bg);display:flex;flex-direction:column;min-height:0;min-width:0}
+.hd{flex:0 0 auto;padding:.6em 1.1em;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:.6em;background:var(--panel)}
+.hd h2{font-size:.92em;font-weight:700}
+.hd .cnt{font-size:.78em;color:var(--tx3);font-variant-numeric:tabular-nums}
+.hd .note{margin-left:auto;font-size:.72em;color:var(--tx3)}
+.body{flex:1;overflow-y:auto;padding:.7em 1em;min-height:0}
+.body::-webkit-scrollbar{width:8px}
+.body::-webkit-scrollbar-thumb{background:#2f3a47;border-radius:4px}
+
+/* ---------- 발언 ---------- */
+.utt{border-left:3px solid var(--line);padding:.45em 0 .45em .75em;margin-bottom:.5em;
+  animation:slide .3s ease-out;position:relative}
+@keyframes slide{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
+.utt .meta{display:flex;align-items:center;gap:.45em;margin-bottom:.15em;font-size:.72em;
+  color:var(--tx3);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.utt .tx{font-size:1.02em;line-height:1.5;word-break:keep-all;outline:none;border-radius:.25em}
+.utt .tx[contenteditable="true"]{background:#0b2033;box-shadow:0 0 0 2px var(--ac);padding:.15em .3em}
+.acts{display:none;gap:.25em;margin-top:.35em;flex-wrap:wrap}
+.utt:hover .acts,.utt.editing .acts{display:flex}
+.chip{border-radius:.35em;padding:.1em .45em;font-size:.92em;font-weight:700;border:1px solid}
+.c-주요{color:var(--ac);border-color:rgba(77,163,255,.45);background:rgba(77,163,255,.1)}
+.c-제안{color:var(--ok);border-color:rgba(47,191,113,.45);background:rgba(47,191,113,.1)}
+.c-불만{color:var(--bad);border-color:rgba(242,88,91,.45);background:rgba(242,88,91,.1)}
+.c-질문{color:var(--pu);border-color:rgba(192,122,240,.45);background:rgba(192,122,240,.1)}
+.c-잡담{color:var(--tx3);border-color:var(--line)}
+.utt.잡담{opacity:.34;border-left-color:#232c37}
+.utt.제안{border-left-color:var(--ok)} .utt.불만{border-left-color:var(--bad)}
+.utt.주요{border-left-color:var(--ac)} .utt.질문{border-left-color:var(--pu)}
+.utt.star{background:rgba(240,168,60,.08);border-left-color:var(--warn)!important}
+.utt.used{opacity:.55}
+.spk{color:var(--tx);font-weight:800;background:var(--panel2);border:1px solid var(--line);
+  border-radius:.3em;padding:.05em .4em}
+.tbl{color:#07131f;font-weight:900;background:var(--ac);border-radius:.3em;padding:.05em .45em}
+.zone{display:flex;align-items:center;gap:.6em;padding:.4em .6em;margin-bottom:.35em;
+  background:var(--panel);border:1px solid var(--line);border-radius:.5em}
+.zone .zn{font-weight:900;color:var(--ac);min-width:2.4em}
+.zone .zb{flex:1;height:.45em;background:var(--panel2);border-radius:1em;overflow:hidden}
+.zone .zb i{display:block;height:100%;background:var(--ac);border-radius:1em;transition:width .4s}
+.zone .zc{font-variant-numeric:tabular-nums;color:var(--tx2);font-weight:700;min-width:3.2em;text-align:right;font-size:.85em}
+.zone.cold{opacity:.5} .zone.cold .zc{color:var(--warn)}
+.todohint{color:var(--warn);font-weight:800}
+.interim{border-left:3px dashed var(--ac);padding:.45em 0 .45em .75em;margin-bottom:.5em;
+  color:var(--tx2);font-size:1.02em;line-height:1.5;min-height:1em}
+.interim:empty{display:none}
+.interim .cur{display:inline-block;width:.5em;height:1.05em;background:var(--ac);vertical-align:-.15em;animation:pulse .85s infinite}
+.empty{color:var(--tx3);font-size:.88em;line-height:1.85;padding:1.2em .2em}
+.empty b{color:var(--tx2)}
+
+/* ---------- 키워드 ---------- */
+.kw{display:flex;align-items:center;gap:.6em;padding:.4em .6em;margin-bottom:.35em;
+  background:var(--panel);border:1px solid var(--line);border-radius:.5em;transition:.35s}
+.kw.up{background:rgba(47,191,113,.13);border-color:rgba(47,191,113,.45)}
+.kw .rk{width:1.5em;text-align:center;font-weight:800;color:var(--tx3);font-variant-numeric:tabular-nums}
+.kw:nth-child(1) .rk{color:var(--ac)} .kw:nth-child(2) .rk{color:var(--ok)} .kw:nth-child(3) .rk{color:var(--warn)}
+.kw .w{font-weight:700;font-size:1.02em}
+.kw .bar{flex:1;height:.45em;background:var(--panel2);border-radius:1em;overflow:hidden}
+.kw .bar i{display:block;height:100%;background:var(--ac);border-radius:1em;transition:width .4s}
+.kw .n{font-weight:800;font-variant-numeric:tabular-nums;color:var(--tx2);min-width:1.4em;text-align:right}
+
+/* ---------- 카드판 · 3칸 ---------- */
+.subhd{font-size:.75em;font-weight:800;color:var(--tx3);letter-spacing:.04em;
+  padding:.5em .2em .35em;border-bottom:1px solid var(--line);margin-bottom:.5em;display:flex;gap:.5em;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--ac);
+  border-radius:.5em;padding:.5em .65em;margin-bottom:.45em;animation:slide .3s ease-out}
+.card .ct{font-size:.98em;line-height:1.45;word-break:keep-all}
+.card .cf{display:flex;align-items:center;gap:.4em;margin-top:.35em;font-size:.72em;color:var(--tx3)}
+.card.d{border-left-color:var(--ok)} .card.t{border-left-color:var(--warn)} .card.o{border-left-color:var(--pu)}
+.vote{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:2em;
+  padding:.15em .6em;font-weight:800;font-size:.9em}
+.vote:hover{background:var(--ac);color:#07131f;border-color:var(--ac)}
+.vn{font-weight:900;color:var(--warn);font-variant-numeric:tabular-nums;min-width:1.5em;text-align:right}
+.x{background:none;border:none;color:var(--tx3);font-weight:800;padding:0 .3em}
+.x:hover{color:var(--bad)}
+
+.stats{flex:0 0 auto;border-top:1px solid var(--line);padding:.7em 1em;background:var(--panel);
+  display:grid;grid-template-columns:repeat(4,1fr);gap:.6em}
+.st{text-align:center}
+.st b{display:block;font-size:1.45em;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+.st span{font-size:.7em;color:var(--tx3)}
+
+/* ---------- 참석자 칸 ---------- */
+#people{flex:0 0 auto;border-top:1px solid var(--line);background:var(--panel2);padding:.55em 1em .65em}
+.plabel{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--tx3);font-weight:700;margin-bottom:.45em}
+.plabel .cnt2{color:var(--pu);font-weight:800}
+.plabel .phint{margin-left:auto;font-weight:500}
+#pbtns{display:flex;flex-wrap:wrap;gap:.35em;min-height:2em;align-content:flex-start;
+  background:var(--bg);border:1px dashed var(--line);border-radius:.5em;padding:.4em}
+#pbtns .none{color:var(--tx3);font-size:.8em;padding:.25em .4em}
+.pchip{display:inline-flex;align-items:stretch;background:var(--panel);border:1px solid var(--line);
+  border-radius:2em;overflow:hidden;transition:.12s}
+.pchip:hover{border-color:#3b4757}
+.pchip button{background:none;border:none;color:var(--tx2);font-size:.82em;font-weight:700;padding:.3em .5em .3em .85em}
+.pchip .rm{color:var(--tx3);font-weight:900;padding:.3em .7em .3em .35em;border-left:1px solid var(--line)}
+.pchip .rm:hover{background:var(--bad);color:#fff}
+.pchip.on{background:var(--pu);border-color:var(--pu)}
+.pchip.on button{color:#fff}
+.pchip.on .rm{border-left-color:rgba(255,255,255,.35)}
+.prow{display:flex;gap:.35em;margin-top:.45em}
+.prow input{flex:1;min-width:6em;background:var(--panel);border:1px solid var(--line);color:var(--tx);
+  border-radius:.4em;padding:.35em .65em;font-size:.85em}
+
+/* ---------- 바닥 ---------- */
+footer{flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
+  padding:.55em 1.1em;display:flex;align-items:center;gap:.5em;flex-wrap:wrap}
+.msg{font-size:.8em;color:var(--tx3);flex:1;min-width:10em}
+.msg.err{color:var(--bad);font-weight:600} .msg.ok{color:var(--ok)}
+#silence{display:none;background:rgba(240,168,60,.15);border:1px solid var(--warn);color:var(--warn);
+  border-radius:.5em;padding:.35em .8em;font-size:.82em;font-weight:800}
+#silence.on{display:block;animation:pulse 1.6s infinite}
+#overlap{display:none;background:rgba(242,88,91,.18);border:1px solid var(--bad);color:var(--bad);
+  border-radius:.5em;padding:.35em .8em;font-size:.82em;font-weight:800}
+#overlap.on{display:block;animation:pulse 1.1s infinite}
+/* 발언 균형판 */
+#balance{margin-top:.5em}
+.balbar{display:flex;height:.7em;border-radius:1em;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.balbar i{display:block;transition:width .5s}
+.ballist{display:flex;flex-wrap:wrap;gap:.7em;margin-top:.35em;font-size:.74em;color:var(--tx2)}
+.ballist b{font-variant-numeric:tabular-nums}
+.balwarn{color:var(--bad);font-weight:800}
+.balhint{font-size:.72em;color:var(--tx3);margin-top:.3em}
+.pchip .pct{font-size:.72em;color:var(--tx3);padding:.3em .55em .3em 0;align-self:center}
+.pchip.on .pct{color:#fff}
+
+/* ---------- 설정 · 배너 · TV ---------- */
+#setup{display:none;position:fixed;right:1em;bottom:4em;width:29em;max-width:92vw;max-height:78vh;overflow-y:auto;z-index:80;
+  background:var(--panel);border:1px solid var(--line);border-radius:.7em;padding:1em;box-shadow:0 12px 40px #000a}
+#setup.on{display:block}
+#setup h3{font-size:.9em;margin-bottom:.5em}
+#setup p{font-size:.75em;color:var(--tx3);line-height:1.6;margin-bottom:.5em}
+#setup textarea{width:100%;height:9em;background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  border-radius:.4em;padding:.5em;font-size:.85em;resize:vertical}
+#banner{display:none;background:rgba(242,88,91,.12);border-bottom:1px solid rgba(242,88,91,.4);
+  padding:.7em 1.1em;font-size:.85em;line-height:1.65}
+#banner.on{display:block}
+#banner b{color:var(--bad)}
+#banner code{background:#000;padding:.15em .5em;border-radius:.3em;color:var(--ok);user-select:all}
+body.tv .hideTV{display:none!important}
+#tvexit{display:none;position:fixed;top:.6em;right:.7em;z-index:99;background:rgba(242,88,91,.9);
+  color:#fff;border:none;border-radius:.5em;padding:.55em 1em;font-weight:800;font-size:.8em;opacity:.35;transition:.2s}
+#tvexit:hover{opacity:1}
+body.tv #tvexit{display:block}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:1.2fr 1fr}}
+
+/* ---------- 시작 화면 ---------- */
+#start{position:fixed;inset:0;z-index:200;background:#0a0e14;display:none;
+  align-items:center;justify-content:center;padding:1.2em;overflow-y:auto}
+#start.on{display:flex}
+.sbox{width:100%;max-width:40em;background:var(--panel);border:1px solid var(--line);
+  border-radius:1em;padding:1.6em;box-shadow:0 20px 60px #000a}
+.sbox h1{font-size:1.5em;letter-spacing:-.02em}
+.sbox .sub{color:var(--tx3);font-size:.88em;margin:.35em 0 1.2em}
+.srow{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;margin-bottom:1.3em}
+.srow label{font-size:.8em;color:var(--tx3);font-weight:700}
+.srow input{flex:1;min-width:10em;background:var(--panel2);border:1px solid var(--line);color:var(--tx);
+  border-radius:.5em;padding:.6em .8em;font-size:1em}
+.shint{font-size:.75em;color:var(--tx3);width:100%}
+.sgrp{margin-bottom:1.2em}
+.sg{font-size:.75em;font-weight:800;color:var(--tx3);letter-spacing:.05em;margin-bottom:.5em;
+  border-bottom:1px solid var(--line);padding-bottom:.35em}
+.sbtn{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.6em;
+  padding:.7em 1.1em;font-weight:700;font-size:.95em;transition:.12s}
+.sbtn:hover{background:var(--ac);border-color:var(--ac);color:#07131f}
+.sbtn.big{display:block;width:100%;text-align:left;font-size:1.05em;padding:.9em 1.1em;margin-bottom:.5em}
+.stiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(4.6em,1fr));gap:.4em;margin-top:.5em}
+.stiles button{background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.5em;
+  padding:.75em 0;font-weight:800;font-size:1.05em}
+.stiles button:hover{background:var(--ok);border-color:var(--ok);color:#07131f}
+@media(max-width:520px){.sbox{padding:1.1em}.sbox h1{font-size:1.25em}}
+</style>
+</head>
+<body>
+
+<button id="tvexit">✕ TV 모드 나가기 (T · ESC)</button>
+
+<div id="start">
+  <div class="sbox">
+    <h1>실시간 의견 대시보드</h1>
+    <p class="sub">이 기기가 무엇인지만 눌러 주십시오. 나머지는 알아서 됩니다.</p>
+
+    <div class="srow">
+      <label>방 이름</label>
+      <input id="sRoom" placeholder="예: 만화천워크숍">
+      <span class="shint">같은 방 이름끼리 한 화면에 모입니다</span>
+    </div>
+
+    <div class="sgrp">
+      <div class="sg">회의 · 미팅</div>
+      <button class="sbtn big" data-go="meet">회의 시작 (2~6명, 한 기기)</button>
+    </div>
+
+    <div class="sgrp">
+      <div class="sg">주민 워크숍</div>
+      <button class="sbtn big" data-go="host">진행자 · 표출 화면 (TV·빔)</button>
+      <div class="stiles" id="sTiles"></div>
+      <div class="shint" style="margin-top:.4em">조별 기기(태블릿·휴대폰)는 자기 조 번호를 누릅니다</div>
+    </div>
+
+    <div class="sgrp">
+      <button class="sbtn" data-go="solo">서버 없이 혼자 쓰기</button>
+    </div>
+    <div class="shint" id="sAddr"></div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">실시간 의견 대시보드<small id="brandSub">주민참여 워크숍</small></div>
+  <div class="modesw">
+    <button id="mW" class="on">워크숍</button><button id="mM">회의</button>
+  </div>
+  <div class="field hideTV"><label id="lbA">조</label><input id="inTable" class="sm" value="1"></div>
+  <div class="field"><label id="lbB">팀명</label><input id="inTeam" value="1조"></div>
+  <div class="spacer"></div>
+  <div class="badge"><span class="dot" id="dot"></span><span id="stateTx">대기</span></div>
+  <div class="badge" id="bRoom" style="display:none;border-color:rgba(77,163,255,.5)" title="붙어 있는 방"><span style="color:var(--ac)">방</span><b id="roomTx" style="font-size:.95em"></b></div>
+  <div class="badge" id="bMic" title="마이크에 실제로 들어오는 소리 크기"><span>소리</span><span class="lvl"><i id="lvlBar"></i></span><span id="lvlTx" style="color:var(--tx3);font-size:.9em">–</span></div>
+  <div class="badge" id="bLat" title="말이 끝난 뒤 화면에 확정 표시되기까지"><span>지연</span><b id="latAvg">–</b><span style="color:var(--tx3)">초·최대</span><b id="latMax" style="font-size:1em">–</b></div>
+</header>
+
+<div id="banner"></div>
+
+<div id="stagebar"></div>
+<div id="topic"><span class="lb" id="topicLb">주제</span><div id="topicTx" contenteditable="true"></div></div>
+
+<main>
+  <section>
+    <div class="hd"><h2>발언 스트림</h2><span class="cnt" id="cUtt">0건</span>
+      <span class="note">발언에 마우스를 올리면 단추가 나옵니다 · 분류는 규칙 기반(AI 아님)</span></div>
+    <div class="body" id="stream">
+      <div class="interim" id="interim"></div>
+      <div class="empty" id="empty">
+        <b>아직 발언이 없습니다.</b><br>
+        아래 <b>「마이크 시작」</b>을 누르고 말해 보십시오. 말하는 도중 흐린 글씨로 먼저 뜨고, 1~3초 안에 확정됩니다.<br>
+        마이크 없이 흐름만 보시려면 <b>「시뮬레이션」</b>을 누르십시오.
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="hd"><h2 id="rtTitle">키워드 · 의견 카드판</h2><span class="cnt" id="cRt"></span>
+      <span class="note" id="rtNote">발언을 「채택」하면 카드가 됩니다</span></div>
+    <div class="body" id="right"></div>
+    <div id="people" style="display:none">
+      <div class="plabel"><span id="plabelTx">참석자</span> <span class="cnt2" id="pcnt">0명</span>
+        <span class="phint" id="phint">이름을 누르면 그 뒤 발언이 그 사람 것으로 표시됩니다 · 다시 누르면 해제</span></div>
+      <div id="pbtns"></div>
+      <div id="balance"></div>
+      <div class="prow hideTV">
+        <input id="inPeople" placeholder="이름을 적고 Enter (쉼표로 여러 명 한꺼번에)">
+        <button class="btn sm" id="btnQuickP" style="display:none">주민 A~E 넣기</button>
+        <button class="btn sm" id="btnAddP">＋ 추가</button>
+        <button class="btn sm" id="btnClrP">모두 지우기</button>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+</main>
+
+<footer>
+  <button class="btn primary" id="btnMic">● 마이크 시작</button>
+  <button class="btn hideTV" id="btnSim">시뮬레이션</button>
+  <button class="btn hideTV" id="btnUndo">되돌리기</button>
+  <button class="btn hideTV" id="btnSave">회의록 내보내기</button>
+  <button class="btn hideTV" id="btnSetup">설정</button>
+  <button class="btn hideTV" id="btnTV">TV 모드 (T)</button>
+  <div id="silence">30초째 조용합니다</div>
+  <div id="overlap">여러 명이 동시에 말하는 것 같습니다 — 한 분씩</div>
+  <div class="msg" id="msg"></div>
+</footer>
+
+<div id="setup">
+  <h3>⓪ 서버에 붙기 (기기 여러 대를 한 화면으로)</h3>
+  <p>서버를 켠 맥북 주소를 넣으면 <b>다른 기기에서 잡은 말이 실시간으로 같이 올라옵니다.</b>
+     이 페이지를 서버 주소로 열었다면 자동으로 채워집니다.</p>
+  <div class="prow" style="margin-top:0">
+    <input id="inSrv" placeholder="예: http://192.168.0.10:8080 (비우면 혼자 씁니다)">
+  </div>
+  <div class="prow">
+    <input id="inRoom" placeholder="방 이름 (같은 이름끼리 모입니다)" value="기본" style="flex:1">
+    <select id="inRole" style="background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.4em;padding:.35em .5em;font-size:.85em">
+      <option value="both">듣고 + 보여주기</option>
+      <option value="collect">듣기만 (조별 기기)</option>
+      <option value="display">보여주기만 (TV·빔)</option>
+    </select>
+  </div>
+  <div class="prow">
+    <button class="btn sm primary" id="btnConn">붙기</button>
+    <button class="btn sm" id="btnDisconn">끊기</button>
+    <span id="netState" style="font-size:.78em;color:var(--tx3);align-self:center">혼자 쓰는 중</span>
+  </div>
+
+  <h3 style="margin-top:1em">① 이 기기는 누구 것입니까</h3>
+  <p>이름을 넣어 두면 <b>이 기기로 잡힌 발언이 전부 그 사람 것</b>으로 적힙니다.
+     기기를 나눠 쓰고 나중에 합칠 때 이 이름이 기준이 됩니다.</p>
+  <input id="inOwner" placeholder="예: 승원" style="width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--tx);border-radius:.4em;padding:.45em .6em;font-size:.9em">
+
+  <h3 style="margin-top:1em">② 지금 듣고 있는 마이크</h3>
+  <p id="micNow" style="color:var(--tx2)">「확인」을 누르면 이 기기에 붙은 마이크 목록이 나옵니다.</p>
+  <button class="btn sm" id="btnMics">마이크 확인</button>
+  <div id="micList" style="margin-top:.5em;font-size:.78em;color:var(--tx3);line-height:1.7"></div>
+  <p style="margin-top:.5em">바꾸려면 크롬 주소창에 <code style="background:#000;padding:.1em .4em;border-radius:.3em;color:var(--ok);user-select:all">chrome://settings/content/microphone</code>
+     를 붙여 넣고 맨 위 목록에서 고르십시오. 블루투스 이어폰·USB 마이크·아이폰 모두 여기에 뜹니다.</p>
+
+  <h3 style="margin-top:1em">③ 기록 합치기 (기기를 나눠 썼을 때)</h3>
+  <p>각자 자기 기기에서 「기록 파일 저장」을 눌러 받은 파일들을 여기서 한꺼번에 고르면
+     <b>시각 순으로 합쳐지고 사람 이름이 붙습니다.</b></p>
+  <div style="display:flex;gap:.35em;flex-wrap:wrap">
+    <button class="btn sm" id="btnJson">기록 파일 저장(.json)</button>
+    <button class="btn sm" id="btnMergePick">파일 골라 합치기</button>
+  </div>
+  <input type="file" id="mergeFiles" accept=".json,application/json" multiple style="display:none">
+
+  <h3 style="margin-top:1em">④ 오인식 사전</h3>
+  <p>자주 틀리게 알아듣는 말을 자동으로 바꿉니다. 한 줄에 하나씩 <b>틀린말=&gt;바른말</b>.</p>
+  <textarea id="dict"></textarea>
+  <p style="margin-top:.6em">단계 시간(분)은 단계 이름을 <b>두 번</b> 누르면 바뀝니다.</p>
+  <button class="btn primary sm" id="btnSetupClose" style="margin-top:.3em">닫기</button>
+</div>
+
+<script>
+"use strict";
+
+/* ================= 상태 ================= */
+var S = {
+  mode:"W",                 // W=워크숍 M=회의
+  utts:[], seq:0, kw:{}, prevRank:{},
+  cards:[],                 // 워크숍 의견 카드 {id,text,votes}
+  dec:[], todo:[], open:[], // 회의 결정/할일/미결
+  people:[], curSpk:null,
+  lat:[], startedAt:0, lastVoiceAt:0, lastCommitAt:0, interimStart:0, overlapOn:false,
+  talk:{}, talkTot:0,
+  rec:null, restart:false, running:false, sim:false, simTimer:null,
+  stages:[], stageIdx:-1, stageStart:0,
+  undo:null, dict:[]
+};
+var $ = function(id){ return document.getElementById(id); };
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function pad(n){ return n<10?"0"+n:""+n; }
+
+var STAGES = {
+  W:[{n:"아이스브레이킹",m:5},{n:"발산(의견 모으기)",m:15},{n:"수렴(우선순위)",m:10},{n:"정리",m:5}],
+  M:[{n:"O 사실 확인",m:5},{n:"R 느낌·반응",m:5},{n:"I 해석·원인",m:10},{n:"D 결정·할 일",m:10}]
+};
+
+/* ================= 오인식 사전 (A9) ================= */
+var DICT_DEFAULT = "나절=>타절\n후타 사업=>후속 사업\n픽사 필드=>힉스필드\n라옴=>라움\n라원=>라움\n마원=>라움\n사라시장=>사라 실장\n사라 시장=>사라 실장";
+function loadDict(){
+  S.dict = [];
+  var lines = $("dict").value.split("\n");
+  for(var i=0;i<lines.length;i++){
+    var p = lines[i].split("=>");
+    if(p.length===2 && p[0].trim() && p[1].trim()) S.dict.push([p[0].trim(), p[1].trim()]);
+  }
+}
+function fixText(t){
+  for(var i=0;i<S.dict.length;i++){ t = t.split(S.dict[i][0]).join(S.dict[i][1]); }
+  return t;
+}
+
+/* ================= 한국어 키워드 (규칙 기반) ================= */
+var JOSA = ["으로서","으로써","에게서","한테서","이라고","에서는","에서도","에게","한테","으로","까지","부터","보다","처럼","마다","밖에","조차","만큼","이나","라도","에서","라고","은","는","이","가","을","를","에","와","과","도","만","의","로","랑","께"];
+var DROP_END = /(니다|습니다|합니다|입니다|해요|하죠|어요|아요|네요|지요|거든요|는데요|잖아요|더라고요|같아요|하고|해서|하는|한다|된다|되는|있어|없어|있다|없다|이라|이고|이며|하면|하니|겠다|더라|드라|세요|십니다|집니다|어서|아서|여서|으면|았으면|었으면|려면|는지|은지|던데|니까|어야|아야|워서|워요|워도|와서|라서|가서|와요|줘요|봐요)$/;
+var VERB_TAIL = /(고|며|면|지|게|나|데|야|자|오|해|봐|와|줘|둬)$/;
+var STOP = {};
+("그거 저거 이거 요거 그건 이건 저건 그게 이게 저게 그런 저런 이런 그리고 그래서 그런데 근데 그냥 진짜 정말 약간 아까 지금 오늘 어제 내일 우리 저희 저는 제가 여기 거기 저기 자기 자꾸 계속 조금 많이 너무 아주 매우 다들 여러분 그것 이것 저것 생각 이야기 얘기 부분 경우 정도 다음 이번 저번 하나 둘째 사실 그때 이때 때문 뭔가 무슨 어떤 어디 언제 누가 뭐가 이제 인제 아니 맞아 맞다 그렇 그러 어차피 일단 혹시 그럼 그러면 하여튼 아무튼 그래도 그니까 그러니까 말씀 말이 이렇게 저렇게 그렇게 어떻게 사는 있는 없는 같은 안녕하세요 감사합니다 반갑습니다 "
++"아직 아래 위에 먼저 다시 서로 함께 바로 이미 아마 역시 오히려 그만 아무 여러 어느 무척 별로 거의 전혀 아예 물론 특히 대해 대한 통해 위해 따라 관해 "
++"말해 말해서 말하고 말고 하지 되지 되고 두고 놓고 보면 보니 봐서 해봐 해서 하면 되면 나서 돼서 되서 해도 있고 없고 그거를 이거를 "
++"누르고 누르면 눌러 시작 종료 화면 버튼 클릭 마이크 발음 규칙 아님 기반 분류 잡담 스트림 시제품 브라우저 스트리밍 인식 대시보드 테이블 실시간 지연 확정 표시 채택 카드 단계"
+).split(/\s+/).forEach(function(w){ if(w) STOP[w]=1; });
+
+function tokens(text){
+  var raw = text.replace(/[^가-힣a-zA-Z0-9 ]/g," ").split(/\s+/), out=[];
+  for(var i=0;i<raw.length;i++){
+    var t = raw[i];
+    if(!t || /^[0-9]+$/.test(t)) continue;
+    for(var j=0;j<JOSA.length;j++){
+      var js=JOSA[j];
+      if(t.length-js.length>=2 && t.slice(-js.length)===js){ t=t.slice(0,-js.length); break; }
+    }
+    if(t.length<2) continue;
+    if(DROP_END.test(t)) continue;
+    if(t.length>=3 && VERB_TAIL.test(t)) continue;
+    if(STOP[t]) continue;
+    out.push(t);
+  }
+  return out;
+}
+
+/* ================= 분류 · 할 일 후보 (A6) ================= */
+var RE_잡담 = /^(네|예|응|어|아|음|하하|허허|그쵸|그죠|맞아요|맞습니다|그렇죠|그러네요|알겠습니다|안녕하세요|감사합니다)[.!? ]*$/;
+var RE_불만 = /(불편|힘들|어렵|위험|더럽|지저분|안 되|안돼|안된|짜증|싫|불만|문제|엉망|무섭|시끄럽|막혀|끊겨|부족|없어서|낡았|망가)/;
+var RE_제안 = /(했으면|하면 좋|좋겠|필요하|필요합|만들|설치|바꾸|바꿔|개선|늘려|넓히|해야|해주|생겼으면|정비|확충|추가)/;
+var RE_질문 = /(\?|나요|까요|입니까|인가요|을까|을지)/;
+var RE_할일 = /(하기로|하기로 했|해주세요|해주십시오|해 주세요|확인해|알아보|보내주|정리해|까지 해|까지 주|드릴게|할게요|하겠습니다|맡아|담당|처리해|연락해|전달해)/;
+var RE_결정 = /(하기로 (했|하)|결정|확정|가는 걸로|이걸로 (간다|하자|합시다)|그렇게 하자|승인|채택하)/;
+
+function classify(t){
+  var s=t.trim();
+  if(!s) return "잡담";
+  if(s.length<5 || RE_잡담.test(s)) return "잡담";
+  if(RE_질문.test(s)) return "질문";
+  if(RE_제안.test(s)) return "제안";
+  if(RE_불만.test(s)) return "불만";
+  return "주요";
+}
+function hint(t){
+  if(RE_결정.test(t)) return "결정?";
+  if(RE_할일.test(t)) return "할 일?";
+  return "";
+}
+
+/* ================= 긴 덩어리 쪼개기 ================= */
+function splitSents(t){
+  t=(t||"").trim();
+  if(t.length<=55) return [t];
+  var marked = t.replace(/(습니다|입니다|합니다|해요|어요|아요|네요|거든요|는데요|잖아요|세요|시오|죠|다|요)\s+/g,"$1");
+  var raw = marked.split(""), out=[];
+  for(var i=0;i<raw.length;i++){
+    var s=raw[i].trim(); if(!s) continue;
+    if(out.length && s.length<8) out[out.length-1]+=" "+s; else out.push(s);
+  }
+  return out.length?out:[t];
+}
+
+/* ================= 발언 확정 ================= */
+/* 겹말(동시 발화) 판정 —
+   브라우저 내장 인식은 오디오도 화자도 안 준다. 우리가 볼 수 있는 신호는 하나뿐이다:
+   「말이 끊기지 않아 확정이 오래 안 떨어지는 상태」. 여러 명이 겹쳐 말하면 이게 길어진다.
+   추정이다. 화면에도 「겹말?」 물음표를 붙여 단정하지 않는다. */
+var OVERLAP_MS = 8000;
+function commit(text, latMs, isSim, overlap){
+  text = fixText((text||"").trim());
+  if(!text) return;
+  var u = {
+    id: ++S.seq, t:text, cls:classify(text), at:new Date(), lat:latMs, sim:!!isSim,
+    ovl: !!overlap,
+    // 겹말 구간은 누구 말인지 붙이지 않는다. 아무도 안 골랐으면 「이 기기 주인」이 말한 것으로 본다
+    spk: overlap ? null : (S.curSpk || ($("inOwner").value.trim() || null)),
+    star:false, used:false, hint:hint(text)
+  };
+  u.uid = NET.dev+"-u"+u.id;
+  u.table = $("inTable").value.trim() || null;
+  S.utts.push(u);
+  S.lastCommitAt = Date.now();
+  push("utt", {t:u.t, cls:u.cls, at:u.at.toISOString(), lat:u.lat, sim:u.sim, ovl:u.ovl, spk:u.spk, table:u.table}, u.uid);
+  if(typeof latMs==="number" && latMs>=100 && latMs<30000){ S.lat.push(latMs); if(S.lat.length>30) S.lat.shift(); }
+  if(u.cls!=="잡담"){
+    var ks=tokens(text), seen={};
+    for(var i=0;i<ks.length;i++){ var k=ks[i]; if(seen[k])continue; seen[k]=1; S.kw[k]=(S.kw[k]||0)+1; }
+  }
+  renderUtt(u); renderRight(); renderStats(); renderLat(); renderPeople();
+}
+
+/* 조가 둘 이상 섞여 들어오면 발언마다 조 번호를 붙인다 */
+function multiTable(){
+  var seen={}, n=0;
+  for(var i=0;i<S.utts.length;i++){ var t=S.utts[i].table; if(t && !seen[t]){ seen[t]=1; n++; if(n>1) return true; } }
+  return false;
+}
+function tableStats(){
+  var by={}, order=[];
+  for(var i=0;i<S.utts.length;i++){
+    var u=S.utts[i], t=u.table||"-";
+    if(!by[t]){ by[t]={n:0, main:0, last:null}; order.push(t); }
+    by[t].n++; if(u.cls!=="잡담") by[t].main++;
+    by[t].last=u.at;
+  }
+  order.sort(function(a,b){ return (parseInt(a,10)||999)-(parseInt(b,10)||999); });
+  return {by:by, order:order};
+}
+
+/* ================= 발언 그리기 ================= */
+function uttHTML(u){
+  var lat = (typeof u.lat==="number" && u.lat>=100) ? (u.lat/1000).toFixed(1)+"초" : "";
+  var acts = (S.mode==="W")
+    ? '<button class="btn sm" data-a="card">＋ 채택</button>'
+    : '<button class="btn sm" data-a="dec">결정</button><button class="btn sm" data-a="todo">할 일</button><button class="btn sm" data-a="open">미결</button>';
+  return '<div class="meta">'
+    + '<span class="chip c-'+u.cls+'">'+u.cls+'</span>'
+    + (multiTable() && u.table ? '<span class="tbl">'+esc(u.table)+'조</span>' : '')
+    + (u.spk?'<span class="spk">'+esc(u.spk)+'</span>':'')
+    + '<span>'+pad(u.at.getHours())+":"+pad(u.at.getMinutes())+":"+pad(u.at.getSeconds())+'</span>'
+    + (lat?'<span>지연 '+lat+'</span>':'')
+    + (u.sim?'<span style="color:var(--warn)">시뮬</span>':'')
+    + (u.ovl?'<span style="color:var(--bad);font-weight:800">겹말? 여러 명 동시</span>':'')
+    + (u.hint?'<span class="todohint">'+u.hint+'</span>':'')
+    + '</div>'
+    + '<div class="tx">'+esc(u.t)+'</div>'
+    + '<div class="acts">'+acts
+    + '<button class="btn sm" data-a="star">★</button>'
+    + '<button class="btn sm" data-a="edit">✎ 고치기</button>'
+    + '<button class="btn sm" data-a="del">✕</button></div>';
+}
+function renderUtt(u){
+  $("empty").style.display="none";
+  var d=document.createElement("div");
+  d.className="utt "+u.cls; d.dataset.id=u.id;
+  d.innerHTML=uttHTML(u);
+  var iv=$("interim"); iv.parentNode.insertBefore(d, iv.nextSibling);
+  $("cUtt").textContent=S.utts.length+"건";
+}
+function redrawUtt(u){
+  var el=document.querySelector('.utt[data-id="'+u.id+'"]'); if(!el) return;
+  el.className="utt "+u.cls+(u.star?" star":"")+(u.used?" used":"");
+  el.innerHTML=uttHTML(u);
+}
+function redrawAllUtts(){ for(var i=0;i<S.utts.length;i++) redrawUtt(S.utts[i]); }
+function findU(id){ for(var i=0;i<S.utts.length;i++) if(S.utts[i].id==id) return S.utts[i]; return null; }
+
+/* 발언 단추 처리 */
+$("stream").addEventListener("click", function(e){
+  var b=e.target.closest("button[data-a]"); if(!b) return;
+  var el=e.target.closest(".utt"); if(!el) return;
+  var u=findU(el.dataset.id); if(!u) return;
+  var a=b.dataset.a;
+  var nid;
+  if(a==="card"){ nid=opId(); S.cards.push({id:++S.seq, uid:nid, text:u.t, votes:0, from:u.spk}); u.used=true;
+    push("card",{text:u.t, from:u.spk},nid); say("카드판에 올렸습니다.","ok"); }
+  else if(a==="dec"||a==="todo"||a==="open"){
+    var arr={dec:S.dec,todo:S.todo,open:S.open}[a], nm={dec:"결정사항",todo:"할 일",open:"미결"}[a];
+    nid=opId(); arr.push({id:++S.seq, uid:nid, text:u.t, spk:u.spk}); u.used=true;
+    push("bucket",{kind:a, text:u.t, spk:u.spk},nid); say(nm+"에 넣었습니다.","ok"); }
+  else if(a==="star"){ u.star=!u.star; }
+  else if(a==="del"){ S.undo={u:u, i:S.utts.indexOf(u)}; S.utts.splice(S.utts.indexOf(u),1); el.remove();
+    push("del",{uid:u.uid});
+    $("cUtt").textContent=S.utts.length+"건"; say("지웠습니다. 「되돌리기」로 살립니다."); rebuildKw(); renderStats(); return; }
+  else if(a==="edit"){ startEdit(el,u); return; }
+  redrawUtt(u); renderRight(); renderStats();
+});
+
+/* A8 고치기 — 창을 띄우지 않고 그 자리에서 */
+function startEdit(el,u){
+  var tx=el.querySelector(".tx");
+  el.classList.add("editing");
+  tx.setAttribute("contenteditable","true"); tx.focus();
+  var r=document.createRange(); r.selectNodeContents(tx);
+  var sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  say("고친 뒤 Enter. 취소는 Esc.","ok");
+  var comp=false, pend=false, closed=false;
+  function cs(){ comp=true; }
+  function ce(){ comp=false; if(pend){ pend=false; setTimeout(function(){ done(true); },0); } }
+  function done(save){
+    if(closed) return; closed=true;
+    tx.removeEventListener("keydown",key); tx.removeEventListener("blur",blur);
+    tx.removeEventListener("compositionstart",cs); tx.removeEventListener("compositionend",ce);
+    if(save){
+      var nt=tx.textContent.trim();
+      if(nt && nt!==u.t){ u.t=nt; u.cls=classify(nt); u.hint=hint(nt); rebuildKw(); push("edit",{uid:u.uid, text:nt}); }
+    }
+    el.classList.remove("editing"); tx.removeAttribute("contenteditable");
+    redrawUtt(u); renderRight(); renderStats(); say("");
+  }
+  function key(ev){
+    if(ev.key==="Enter"){
+      ev.preventDefault();
+      if(ev.isComposing || ev.keyCode===229 || comp){ pend=true; return; }   // 한글 조합 중이면 기다린다
+      done(true);
+    } else if(ev.key==="Escape"){ ev.preventDefault(); done(false); }
+  }
+  function blur(){ if(!comp && !pend) done(true); }
+  tx.addEventListener("keydown",key); tx.addEventListener("blur",blur);
+  tx.addEventListener("compositionstart",cs); tx.addEventListener("compositionend",ce);
+}
+function rebuildKw(){
+  S.kw={};
+  for(var i=0;i<S.utts.length;i++){
+    var u=S.utts[i]; if(u.cls==="잡담") continue;
+    var ks=tokens(u.t), seen={};
+    for(var j=0;j<ks.length;j++){ var k=ks[j]; if(seen[k])continue; seen[k]=1; S.kw[k]=(S.kw[k]||0)+1; }
+  }
+}
+
+/* ================= 오른쪽 칸 ================= */
+function kwArr(){
+  var min=(S.utts.length>=8)?2:1, arr=[];
+  for(var k in S.kw) if(S.kw[k]>=min) arr.push([k,S.kw[k]]);
+  arr.sort(function(a,b){return b[1]-a[1]||(a[0]<b[0]?-1:1);});
+  return arr;
+}
+function renderRight(){
+  var box=$("right"), h="";
+  // 조가 여럿이면 맨 위에 조별 존을 띄운다 (요구사항 §2 「메인 종합판 + 조별 존」)
+  if(multiTable()){
+    var T=tableStats(), mx=1;
+    T.order.forEach(function(t){ if(T.by[t].n>mx) mx=T.by[t].n; });
+    h+='<div class="subhd">조별 존 <span style="color:var(--tx3);font-weight:500">'+T.order.length+'개 조 · 흐린 조는 3분 넘게 조용합니다</span></div>';
+    T.order.forEach(function(t){
+      var z=T.by[t], cold=z.last && (Date.now()-z.last>180000);
+      h+='<div class="zone'+(cold?" cold":"")+'"><span class="zn">'+esc(t)+'조</span>'
+       + '<span class="zb"><i style="width:'+Math.round(z.n/mx*100)+'%"></i></span>'
+       + '<span class="zc">'+z.main+'/'+z.n+'</span></div>';
+    });
+    h+='<div style="height:.8em"></div>';
+  }
+  if(S.mode==="W"){
+    var arr=kwArr().slice(0,8), max=arr.length?arr[0][1]:1;
+    h+='<div class="subhd">되풀이되는 말 <span style="color:var(--tx3);font-weight:500">2번 이상만</span></div>';
+    if(!arr.length) h+='<div class="empty">발언이 쌓이면 자동으로 정렬됩니다.</div>';
+    for(var i=0;i<arr.length;i++){
+      h+='<div class="kw"><span class="rk">'+(i+1)+'</span><span class="w">'+esc(arr[i][0])+'</span>'
+       + '<span class="bar"><i style="width:'+Math.round(arr[i][1]/max*100)+'%"></i></span>'
+       + '<span class="n">'+arr[i][1]+'</span></div>';
+    }
+    var cs=S.cards.slice().sort(function(a,b){return b.votes-a.votes;});
+    h+='<div class="subhd" style="margin-top:1em">의견 카드판 <span style="color:var(--tx3);font-weight:500">'+S.cards.length+'장 · 점수 순</span></div>';
+    if(!cs.length) h+='<div class="empty">왼쪽 발언에 마우스를 올리고 <b>「＋ 채택」</b>을 누르면 여기 카드로 옵니다.<br>카드의 <b>＋</b>가 전지에 붙이던 스티커입니다.</div>';
+    for(var c=0;c<cs.length;c++){
+      h+='<div class="card"><div class="ct">'+esc(cs[c].text)+'</div><div class="cf">'
+       + '<button class="vote" data-v="'+cs[c].id+'">＋ 스티커</button>'
+       + '<span class="vn">'+cs[c].votes+'</span>'
+       + (cs[c].from?'<span class="spk" style="margin-left:.5em">'+esc(cs[c].from)+'</span>':'')
+       + '<span class="spacer"></span>'
+       + '<button class="x" data-rm="card:'+cs[c].id+'">✕</button></div></div>';
+    }
+  } else {
+    h+=box3("결정사항","d",S.dec,"dec")
+     + box3("할 일","t",S.todo,"todo")
+     + box3("미결·확인 필요","o",S.open,"open");
+  }
+  box.innerHTML=h;
+}
+function box3(title,cls,arr,key){
+  var h='<div class="subhd" style="margin-top:.2em">'+title+' <span style="color:var(--tx3);font-weight:500">'+arr.length+'건</span></div>';
+  if(!arr.length) h+='<div class="empty" style="padding:.5em .2em">왼쪽 발언에서 <b>「'+title.split("·")[0]+'」</b> 단추를 누르면 여기 쌓입니다.</div>';
+  for(var i=0;i<arr.length;i++){
+    h+='<div class="card '+cls+'"><div class="ct">'+esc(arr[i].text)+'</div><div class="cf">'
+     + (arr[i].spk?'<span class="spk">'+esc(arr[i].spk)+'</span>':'<span>담당 미정</span>')
+     + '<span class="spacer"></span><button class="x" data-rm="'+key+':'+arr[i].id+'">✕</button></div></div>';
+  }
+  return h;
+}
+$("right").addEventListener("click", function(e){
+  var v=e.target.closest("button[data-v]");
+  if(v){ for(var i=0;i<S.cards.length;i++) if(S.cards[i].id==v.dataset.v){ S.cards[i].votes++; push("vote",{uid:S.cards[i].uid}); } renderRight(); return; }
+  var r=e.target.closest("button[data-rm]");
+  if(r){
+    var p=r.dataset.rm.split(":"), arr={card:S.cards,dec:S.dec,todo:S.todo,open:S.open}[p[0]];
+    for(var j=0;j<arr.length;j++) if(arr[j].id==p[1]){ arr.splice(j,1); break; }
+    renderRight(); renderStats();
+  }
+});
+
+/* ================= 통계 ================= */
+function renderStats(){
+  var mn=S.startedAt?Math.floor((Date.now()-S.startedAt)/60000):0, h="";
+  if(S.mode==="W"){
+    var m=0,p=0,c=0;
+    for(var i=0;i<S.utts.length;i++){ var x=S.utts[i].cls; if(x!=="잡담")m++; if(x==="제안")p++; if(x==="불만")c++; }
+    h='<div class="st"><b>'+m+'</b><span>주요 발언</span></div>'
+     +'<div class="st"><b style="color:var(--ok)">'+p+'</b><span>제안</span></div>'
+     +'<div class="st"><b style="color:var(--bad)">'+c+'</b><span>불만</span></div>'
+     +'<div class="st"><b>'+mn+'</b><span>경과(분)</span></div>';
+  } else {
+    h='<div class="st"><b style="color:var(--ok)">'+S.dec.length+'</b><span>결정</span></div>'
+     +'<div class="st"><b style="color:var(--warn)">'+S.todo.length+'</b><span>할 일</span></div>'
+     +'<div class="st"><b style="color:var(--pu)">'+S.open.length+'</b><span>미결</span></div>'
+     +'<div class="st"><b>'+mn+'</b><span>경과(분)</span></div>';
+  }
+  $("stats").innerHTML=h;
+}
+function renderLat(){
+  var b=$("bLat");
+  if(!S.lat.length){ $("latAvg").textContent="–"; $("latMax").textContent="–"; b.className="badge"; return; }
+  var sum=0,mx=0;
+  for(var i=0;i<S.lat.length;i++){ sum+=S.lat[i]; if(S.lat[i]>mx)mx=S.lat[i]; }
+  var avg=sum/S.lat.length/1000;
+  $("latAvg").textContent=avg.toFixed(1); $("latMax").textContent=(mx/1000).toFixed(1);
+  b.className="badge "+(avg<=3?"good":(avg<=5?"warn":"bad"));
+}
+function setState(tx,kind){ $("stateTx").textContent=tx; $("dot").className="dot"+(kind?" "+kind:""); }
+function say(tx,kind){ var m=$("msg"); m.textContent=tx||""; m.className="msg"+(kind?" "+kind:""); }
+function banner(html){ var b=$("banner"); if(!html){b.className="";b.innerHTML="";return;} b.className="on"; b.innerHTML=html; }
+
+/* ================= A1 단계 띠 + 타이머 ================= */
+function renderStages(){
+  var bar=$("stagebar"), h="";
+  for(var i=0;i<S.stages.length;i++){
+    if(i) h+='<span class="arrow">▸</span>';
+    var c = (i===S.stageIdx)?" on":((i<S.stageIdx)?" done":"");
+    h+='<button class="stg'+c+'" data-s="'+i+'">'+esc(S.stages[i].n)+' <span style="opacity:.7;font-weight:500">'+S.stages[i].m+'분</span></button>';
+  }
+  h+='<div id="timer">—</div>';
+  bar.innerHTML=h;
+  tick();
+}
+$("stagebar").addEventListener("click", function(e){
+  var b=e.target.closest("button[data-s]"); if(!b) return;
+  var i=+b.dataset.s;
+  if(i===S.stageIdx){ // 같은 단계를 다시 누르면 시간 조정
+    var cur=S.stages[i].m, nx={5:10,10:15,15:20,20:30,30:5}[cur]||5;
+    S.stages[i].m=nx; S.stageStart=Date.now(); renderStages(); say(S.stages[i].n+" → "+nx+"분으로 바꿨습니다.","ok"); return;
+  }
+  S.stageIdx=i; S.stageStart=Date.now(); renderStages();
+  push("stage",{idx:i, m:S.stages[i].m, elapsed:0});
+  say("「"+S.stages[i].n+"」 시작 — "+S.stages[i].m+"분","ok");
+});
+function tick(){
+  var t=$("timer"); if(!t) return;
+  if(S.stageIdx<0){ t.textContent="단계를 누르면 시간이 갑니다"; t.className=""; t.style.fontSize=".8em"; return; }
+  t.style.fontSize="";
+  var left=S.stages[S.stageIdx].m*60000-(Date.now()-S.stageStart);
+  var over=left<0, a=Math.abs(left), mm=Math.floor(a/60000), ss=Math.floor(a%60000/1000);
+  t.textContent=(over?"＋":"")+mm+":"+pad(ss);
+  t.className=over?"over":"";
+}
+
+/* ================= A10 침묵 알림 ================= */
+function silenceCheck(){
+  // 마이크로 실제 소리를 재고 있으면 그 값을 쓴다. 아니면 마지막 발언 시각으로 대신한다
+  var quietFrom = (VAD.ctx && VAD.lastSpeechEnd) ? VAD.lastSpeechEnd : S.lastCommitAt;
+  var on = S.running && quietFrom && !VAD.speaking && (Date.now()-quietFrom>30000) && !S.interimStart;
+  $("silence").className = on?"on":"";
+  if(on){ var s=Math.floor((Date.now()-quietFrom)/1000); $("silence").textContent=s+"초째 조용합니다"; }
+  var ovl = S.interimStart && (Date.now()-S.interimStart>OVERLAP_MS);
+  $("overlap").className = ovl?"on":"";
+  if(ovl) $("overlap").textContent="말이 "+Math.floor((Date.now()-S.interimStart)/1000)+"초째 안 끊깁니다 — 여러 명 동시일 수 있습니다";
+}
+
+/* ================= 발언 균형판 — 누가 얼마나 말했나 ================= */
+var BAL_COLORS=["#4da3ff","#2fbf71","#f0a83c","#c07af0","#ff8a5b","#5bd6d6","#e86fa8","#9aa7b6"];
+function balance(){
+  var by={}, tot=0, ovl=0;
+  for(var i=0;i<S.utts.length;i++){
+    var u=S.utts[i]; if(u.cls==="잡담") continue;
+    var n=u.t.length;
+    if(u.ovl){ ovl+=n; tot+=n; continue; }
+    if(!u.spk) continue;
+    by[u.spk]=(by[u.spk]||0)+n; tot+=n;
+  }
+  return {by:by, tot:tot, ovl:ovl};
+}
+function renderBalance(){
+  var box=$("balance"); if(!box) return;
+  var B=balance();
+  // 마이크로 잰 시간이 30초를 넘으면 그쪽이 더 정확하다 — 기준을 바꾼다
+  var byTime = S.talkTot>30000;
+  var src = byTime ? S.talk : B.by;
+  var tot = byTime ? S.talkTot : B.tot;
+  var named=0; for(var k in src) named+=src[k];
+  if(!S.people.length || !named){ box.innerHTML=""; return; }
+  var bar="", list="", worst=null, worstP=0;
+  for(var i=0;i<S.people.length;i++){
+    var n=S.people[i], v=src[n]||0, p=tot?Math.round(v/tot*100):0;
+    bar+='<i style="width:'+p+'%;background:'+BAL_COLORS[i%BAL_COLORS.length]+'"></i>';
+    list+='<span><span style="color:'+BAL_COLORS[i%BAL_COLORS.length]+'">■</span> '+esc(n)+' <b>'+p+'%</b>'
+        + (byTime&&v?' <span style="color:var(--tx3)">'+secTxt(v)+'</span>':'')+'</span>';
+    if(p>worstP){ worstP=p; worst=n; }
+  }
+  var op=(!byTime && B.tot)?Math.round(B.ovl/B.tot*100):0;
+  if(op) bar+='<i style="width:'+op+'%;background:repeating-linear-gradient(45deg,#f2585b,#f2585b 4px,#7a2b2c 4px,#7a2b2c 8px)"></i>';
+  var hint = (S.people.length>=2 && worstP>=40)
+    ? '<div class="balhint balwarn">「'+esc(worst)+'」 혼자 '+worstP+'% 입니다 — 다른 분께 넘길 때입니다</div>'
+    : '<div class="balhint">'+(byTime?'마이크로 잰 말한 시간 기준':'글자 수 기준 (마이크를 켜면 시간으로 잽니다)')
+      +' · 숫자키 1~9 로 사람 전환'+(op?' · 빗금 = 겹말 '+op+'%':'')+'</div>';
+  box.innerHTML='<div class="balbar">'+bar+'</div><div class="ballist">'+list+(op?'<span class="balwarn">▨ 겹말 '+op+'%</span>':'')+'</div>'+hint;
+}
+
+/* ================= 모드 ================= */
+function setMode(m){
+  S.mode=m;
+  $("mW").className=(m==="W")?"on":""; $("mM").className=(m==="M")?"on":"";
+  $("brandSub").textContent=(m==="W")?"주민참여 워크숍":"내부 회의·미팅";
+  $("lbA").textContent=(m==="W")?"조":"건명"; $("lbB").textContent=(m==="W")?"팀명":"안건";
+  $("inTable").className=(m==="W")?"sm":"";
+  $("topicLb").textContent=(m==="W")?"주제":"안건";
+  $("rtTitle").textContent=(m==="W")?"키워드 · 의견 카드판":"결정 · 할 일 · 미결";
+  $("rtNote").textContent=(m==="W")?"발언을 「채택」하면 카드가 됩니다":"발언을 눌러 세 칸 중 하나로 보냅니다";
+  /* 참석자 칸은 두 모드에서 다 쓴다. 이름만 다르게 부른다 */
+  var W=(m==="W");
+  $("people").style.display="block";
+  $("plabelTx").textContent = W ? "조원 (참석 주민)" : "참석자";
+  $("phint").textContent = W
+    ? "이름을 누르면 그 뒤 발언이 그 사람 것으로 적힙니다 · 주민 실명 대신 「주민 A」 를 권합니다"
+    : "이름을 누르면 그 뒤 발언이 그 사람 것으로 적힙니다 · 다시 누르면 해제";
+  $("inPeople").placeholder = W
+    ? "주민 A 처럼 표시명을 적고 Enter (쉼표로 여러 명)"
+    : "이름을 적고 Enter (쉼표로 여러 명 한꺼번에)";
+  $("btnQuickP").style.display = W ? "" : "none";
+  S.stages=JSON.parse(JSON.stringify(STAGES[m])); S.stageIdx=-1;
+  renderStages(); renderRight(); renderStats(); renderPeople(); redrawAllUtts();
+  say(S.utts.length ? "모드를 바꿨습니다. 앞서 쌓인 발언 "+S.utts.length+"건은 그대로 있습니다 — 새로 시작하시려면 새로고침(F5)." : "");
+}
+$("mW").onclick=function(){ setMode("W"); };
+$("mM").onclick=function(){ setMode("M"); };
+
+/* ================= A12 참석자 ================= */
+function renderPeople(){
+  var h="";
+  if(!S.people.length) h='<span class="none">아직 없습니다. 아래 칸에 이름을 적고 Enter 를 누르십시오.</span>';
+  var B=balance();
+  for(var i=0;i<S.people.length;i++){
+    var n=esc(S.people[i]), v=B.by[S.people[i]]||0, p=B.tot?Math.round(v/B.tot*100):0;
+    h+='<span class="pchip'+(S.people[i]===S.curSpk?" on":"")+'">'
+     + '<button data-p="'+n+'" title="이 사람이 말하는 중으로 지정 (숫자키 '+(i+1)+')">'+(i<9?'<span style="opacity:.5">'+(i+1)+'</span> ':'')+n+'</button>'
+     + (p?'<span class="pct">'+p+'%</span>':'')
+     + '<button class="rm" data-x="'+n+'" title="참석자에서 빼기">✕</button></span>';
+  }
+  $("pbtns").innerHTML=h;
+  $("pcnt").textContent=S.people.length+"명";
+  renderBalance();
+}
+function addPeople(raw){
+  var names=String(raw||"").split(/[,·\/]/).map(function(s){return s.trim();}).filter(Boolean), added=0;
+  for(var i=0;i<names.length;i++){
+    if(S.people.indexOf(names[i])<0){ S.people.push(names[i]); added++; }
+  }
+  renderPeople(); push("people",{list:S.people});
+  say(added?("참석자 "+added+"명을 넣었습니다."):"이미 있는 이름입니다.", added?"ok":"");
+}
+function delPerson(n){
+  var i=S.people.indexOf(n); if(i<0) return;
+  S.people.splice(i,1);
+  if(S.curSpk===n) S.curSpk=null;
+  renderPeople();
+  say("「"+n+"」 을(를) 뺐습니다. 이미 적힌 발언의 이름은 그대로 둡니다.");
+}
+/* ★ 한글 입력기(IME) 주의 —
+   한글은 글자를 「조합 중」인 상태가 있다. 조합 중에 Enter 를 누르면
+   그 Enter 가 조합을 끝내는 데 먼저 쓰이고, 마지막 글자가 뒤늦게 입력창에 남는다.
+   그대로 두면 「장재석」을 넣을 때 「재석」과 「석」이 따로 들어간다(2026-08-15 대표 실측).
+   → 조합 중 Enter 는 눌러만 두고(pendEnter), 조합이 끝난 다음(compositionend)에 처리한다. */
+var pInp=$("inPeople"), pComposing=false, pPendEnter=false;
+function submitPeople(){ addPeople(pInp.value); pInp.value=""; }
+pInp.addEventListener("compositionstart", function(){ pComposing=true; });
+pInp.addEventListener("compositionend", function(){
+  pComposing=false;
+  if(pPendEnter){ pPendEnter=false; setTimeout(submitPeople,0); }
+});
+pInp.addEventListener("keydown", function(e){
+  if(e.key==="Enter"){
+    e.preventDefault();
+    if(e.isComposing || e.keyCode===229 || pComposing){ pPendEnter=true; return; }
+    submitPeople();
+  } else if(e.key==="Backspace" && !this.value && !pComposing && S.people.length){
+    delPerson(S.people[S.people.length-1]);
+  }
+});
+$("btnAddP").onclick=function(){ submitPeople(); pInp.focus(); };
+$("btnQuickP").onclick=function(){ addPeople("주민 A,주민 B,주민 C,주민 D,주민 E"); };
+$("btnClrP").onclick=function(){ S.people=[]; S.curSpk=null; renderPeople(); say("참석자를 모두 지웠습니다."); };
+$("pbtns").addEventListener("click",function(e){
+  var x=e.target.closest("button[data-x]");
+  if(x){ delPerson(x.dataset.x); return; }
+  var b=e.target.closest("button[data-p]"); if(!b) return;
+  S.curSpk=(S.curSpk===b.dataset.p)?null:b.dataset.p;
+  renderPeople();
+  say(S.curSpk?("이제 「"+S.curSpk+"」 이(가) 말하는 것으로 적힙니다."):"말한 사람 지정을 풀었습니다.");
+});
+
+/* ================= 소리 감지 (간이 VAD) =================
+   깃허브 Silero VAD / vad-web 의 방식(짧은 조각의 세기 + 켜짐·꺼짐 문턱을 따로 두기)을 가져오되,
+   모델 파일을 내려받지 않도록 브라우저 내장 오디오 분석기로 **직접 줄여서** 구현했다.
+   이유: 이 도구는 파일 하나로 오프라인에서 돌아야 한다. 30MB 모델을 받아오면 그 원칙이 깨진다.
+   이걸로 얻는 것 — ①마이크가 살아있는지 눈으로 확인 ②진짜 침묵 판정 ③사람별 말한 시간 실측 */
+var VAD = {
+  ctx:null, src:null, an:null, buf:null, timer:null, stream:null,
+  level:0, floor:0.006, hist:[], speaking:false, onCnt:0, offCnt:0,
+  segStart:0, segSpk:null, lastSpeechEnd:0, deadSince:0, longSince:0
+};
+function vadStart(){
+  if(VAD.ctx) return;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}})
+  .then(function(st){
+    VAD.stream=st;
+    VAD.ctx=new (window.AudioContext||window.webkitAudioContext)();
+    VAD.src=VAD.ctx.createMediaStreamSource(st);
+    VAD.an=VAD.ctx.createAnalyser(); VAD.an.fftSize=1024;
+    VAD.src.connect(VAD.an);
+    VAD.buf=new Uint8Array(VAD.an.fftSize);
+    VAD.deadSince=Date.now();
+    VAD.timer=setInterval(vadTick,50);
+  })
+  .catch(function(){ /* 소리 감지는 곁다리다. 안 되면 그냥 없이 간다 */ });
+}
+function vadStop(){
+  if(VAD.timer) clearInterval(VAD.timer);
+  if(VAD.stream) VAD.stream.getTracks().forEach(function(t){ t.stop(); });
+  if(VAD.ctx && VAD.ctx.close) try{ VAD.ctx.close(); }catch(e){}
+  if(VAD.speaking) endSeg();
+  VAD.ctx=null; VAD.timer=null; VAD.stream=null; VAD.speaking=false; VAD.level=0;
+  $("lvlBar").style.width="0%"; $("lvlTx").textContent="–"; $("bMic").className="badge";
+}
+function vadTick(){
+  VAD.an.getByteTimeDomainData(VAD.buf);
+  var s=0;
+  for(var i=0;i<VAD.buf.length;i++){ var v=(VAD.buf[i]-128)/128; s+=v*v; }
+  var rms=Math.sqrt(s/VAD.buf.length);
+  VAD.level = VAD.level*0.6 + rms*0.4;
+
+  // 바닥 소음 자동 학습 — 최근 200조각(약 10초) 중 아래쪽 값들의 평균
+  VAD.hist.push(rms); if(VAD.hist.length>200) VAD.hist.shift();
+  if(VAD.hist.length>40){
+    var srt=VAD.hist.slice().sort(function(a,b){return a-b;});
+    var lo=srt.slice(0, Math.max(4,Math.floor(srt.length*0.2))), sum=0;
+    for(var j=0;j<lo.length;j++) sum+=lo[j];
+    VAD.floor=Math.max(0.002, sum/lo.length);
+  }
+  var thrOn=Math.max(VAD.floor*3.0, 0.012), thrOff=Math.max(VAD.floor*2.0, 0.008);
+
+  if(VAD.level>thrOn){ VAD.onCnt++; VAD.offCnt=0; } else if(VAD.level<thrOff){ VAD.offCnt++; VAD.onCnt=0; }
+  if(!VAD.speaking && VAD.onCnt>=3){ VAD.speaking=true; VAD.segStart=Date.now(); VAD.segSpk=S.curSpk; VAD.longSince=Date.now(); }
+  if(VAD.speaking && VAD.offCnt>=12){ endSeg(); }
+
+  // 마이크가 죽었는지 — 10초 동안 아무 소리도 안 들어오면 알린다
+  if(VAD.level>0.004) VAD.deadSince=Date.now();
+  var dead = S.running && (Date.now()-VAD.deadSince>10000);
+
+  var pct=Math.min(100, Math.round(VAD.level/0.25*100));
+  var bar=$("lvlBar"); bar.style.width=pct+"%"; bar.className=pct>85?"hot":"";
+  $("lvlTx").textContent = dead ? "안 들어옴" : (VAD.speaking?"말하는 중":"조용");
+  $("bMic").className = "badge"+(dead?" dead":(VAD.speaking?" talking":""));
+}
+function endSeg(){
+  var ms=Date.now()-VAD.segStart;
+  VAD.speaking=false; VAD.lastSpeechEnd=Date.now();
+  if(ms>=400){
+    var who=VAD.segSpk || S.curSpk || ($("inOwner").value.trim() || null);
+    if(who){ S.talk[who]=(S.talk[who]||0)+ms; }
+    S.talkTot+=ms;
+    renderPeople();
+  }
+}
+function secTxt(ms){
+  var s=Math.round(ms/1000);
+  return (s>=60? Math.floor(s/60)+"분 "+(s%60)+"초" : s+"초");
+}
+
+/* ================= 음성 인식 ================= */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function startMic(){
+  if(!SR){ banner('<b>이 브라우저는 실시간 음성인식을 지원하지 않습니다.</b> <b>크롬</b> 또는 <b>엣지</b>로 여십시오.'); say("크롬으로 열어 주십시오","err"); return; }
+  var r=new SR(); r.lang="ko-KR"; r.continuous=true; r.interimResults=true; r.maxAlternatives=1;
+  S.rec=r; S.restart=true; if(!S.startedAt) S.startedAt=Date.now(); S.lastCommitAt=Date.now();
+  r.onstart=function(){ S.running=true; setState("듣는 중","live"); say("말씀하십시오.","ok"); banner("");
+    $("btnMic").textContent="■ 마이크 정지"; $("btnMic").className="btn stop"; vadStart(); };
+  r.onaudiostart=r.onspeechstart=function(){ S.lastVoiceAt=Date.now(); };
+  r.onresult=function(ev){
+    var interim="";
+    for(var i=ev.resultIndex;i<ev.results.length;i++){
+      var res=ev.results[i], txt=res[0].transcript;
+      if(res.isFinal){
+        var lat=S.lastVoiceAt?(Date.now()-S.lastVoiceAt):0;
+        var ovl = S.interimStart ? (Date.now()-S.interimStart > OVERLAP_MS) : false;
+        var parts=splitSents(txt);
+        for(var q=0;q<parts.length;q++) commit(parts[q], q===0?lat:0, false, ovl);
+        S.lastVoiceAt=Date.now(); S.interimStart=0; S.overlapOn=false;
+      } else { interim+=txt; S.lastVoiceAt=Date.now(); if(!S.interimStart) S.interimStart=Date.now(); }
+    }
+    $("interim").innerHTML = interim ? esc(interim)+'<span class="cur"></span>' : "";
+    if(!interim) S.interimStart=0;
+  };
+  r.onerror=function(ev){
+    var e=ev.error;
+    if(e==="no-speech"||e==="aborted") return;
+    if(e==="not-allowed"||e==="service-not-allowed"){ S.restart=false;
+      banner('<b>마이크 권한이 거부됐습니다.</b><br>주소창 왼쪽 자물쇠 → 마이크 → <b>허용</b> 으로 바꾸고 새로고침하십시오.');
+      say("마이크 권한 거부","err");
+    } else if(e==="network"){ S.restart=false;
+      banner('<b>음성인식 서버에 연결하지 못했습니다.</b> 파일을 그냥 열면(<code>file://</code>) 막히는 경우가 있습니다.<br>'
+        +'이 파일이 있는 폴더에서 터미널을 열고 <code>python3 -m http.server 8000</code> 을 실행한 뒤 '
+        +'<code>http://localhost:8000</code> 으로 접속하십시오.');
+      say("네트워크 오류 — 위 안내대로","err");
+    } else say("음성인식 오류: "+e,"err");
+  };
+  r.onend=function(){
+    S.running=false;
+    if(S.restart){ setState("재연결","live"); setTimeout(function(){ if(S.restart){ try{r.start();}catch(e){} } },250); }
+    else{ setState("정지"); $("btnMic").textContent="● 마이크 시작"; $("btnMic").className="btn primary"; $("interim").innerHTML=""; }
+  };
+  try{ r.start(); }catch(e){ say("시작 실패: "+e.message,"err"); }
+}
+function stopMic(){
+  S.restart=false; if(S.rec){ try{S.rec.stop();}catch(e){} }
+  vadStop();
+  setState("정지"); $("btnMic").textContent="● 마이크 시작"; $("btnMic").className="btn primary";
+  $("interim").innerHTML=""; $("silence").className=""; say("정지했습니다.");
+}
+
+/* ================= 시뮬레이션 ================= */
+var SIM_W=[["안녕하세요 저는 재송동에 사는 사람입니다",800],["네 네",400],
+["우리 동네는 보도가 너무 불편해요",900],["단차가 너무 높아서 어르신들이 걸려 넘어집니다",900],
+["슬로프가 없어서 휠체어가 아예 못 올라가요",900],["보도블록이 깨진 데가 많아서 위험합니다",900],
+["안내판 글씨가 너무 작아서 안 보여요",800],["그리고 보도가 더럽습니다 청소가 안 돼요",900],
+["쓰레기통을 좀 늘렸으면 좋겠습니다",800],["청결이 제일 문제예요 지저분해서 다니기 싫어요",900],
+["보도 폭도 좁아서 유모차가 못 지나갑니다",900],["청소를 자주 해주면 좋겠어요 청결이 우선입니다",900]];
+var SIM_M=[["오늘 안건은 주민 대시보드 시연 준비입니다",800],
+["남실장님 피그마 템플릿이 아직 안 왔습니다",800],
+["템플릿 없이는 산출물 레이아웃을 확정 못 합니다 이건 미결로 둡니다",900],
+["시연은 8명으로 하기로 했습니다 백 명 안 모읍니다",900],
+["승원님이 시연 대본을 금요일까지 정리해주세요",900],
+["마이크는 두 대만 준비하면 됩니다",800],
+["옆 테이블 소리 섞이는 건 확인해야 합니다",900],
+["그럼 이걸로 가는 걸로 결정합시다",800]];
+function runSim(){
+  if(S.sim){ stopSim(); return; }
+  S.sim=true; if(!S.startedAt) S.startedAt=Date.now(); S.lastCommitAt=Date.now();
+  $("btnSim").textContent="시뮬 정지"; setState("시뮬레이션","sim");
+  say("가상 발언입니다. 실제 녹취가 아닙니다.","ok");
+  var list=(S.mode==="W")?SIM_W:SIM_M, i=0;
+  (function step(){
+    if(!S.sim||i>=list.length){ stopSim(); return; }
+    var row=list[i++], t=row[0], shown=0;
+    var typer=setInterval(function(){
+      if(!S.sim){ clearInterval(typer); return; }
+      shown+=4; $("interim").innerHTML=esc(t.slice(0,shown))+'<span class="cur"></span>';
+      if(shown>=t.length){
+        clearInterval(typer);
+        setTimeout(function(){
+          if(!S.sim) return;
+          $("interim").innerHTML="";
+          if(S.people.length) S.curSpk=S.people[i%S.people.length], renderPeople();
+          commit(t, 1100+((i*137)%800), true);
+          S.simTimer=setTimeout(step,row[1]);
+        },1100);
+      }
+    },35);
+  })();
+}
+function stopSim(){ S.sim=false; if(S.simTimer) clearTimeout(S.simTimer);
+  $("btnSim").textContent="시뮬레이션"; $("interim").innerHTML=""; if(!S.running) setState("대기"); }
+
+/* ================= A11 내보내기 ================= */
+function dl(name, text, type){
+  var b=new Blob([text],{type:type||"text/markdown;charset=utf-8"}), a=document.createElement("a");
+  a.href=URL.createObjectURL(b); a.download=name; a.style.display="none";
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1000);
+}
+function stamp(){ var d=new Date(); return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function hhmm(d){ return pad(d.getHours())+":"+pad(d.getMinutes()); }
+function exportMd(){
+  var L=[], topic=$("topicTx").textContent.trim();
+  if(S.mode==="W"){
+    L.push("# 주민참여 워크숍 기록 — "+stamp());
+    L.push("");
+    L.push("- 조/팀: "+$("inTable").value+"조 "+$("inTeam").value);
+    L.push("- 주제: "+(topic||"(미입력)"));
+    L.push("- 조원: "+(S.people.length?S.people.join(", ")+" ("+S.people.length+"명)":"(미입력)"));
+    L.push("- 발언 "+S.utts.length+"건 · 채택 카드 "+S.cards.length+"장");
+    L.push("");
+    L.push("## 1. 우선순위 (스티커 점수 순)");
+    L.push("");
+    var cs=S.cards.slice().sort(function(a,b){return b.votes-a.votes;});
+    if(!cs.length) L.push("(채택된 카드 없음)");
+    for(var i=0;i<cs.length;i++) L.push("| "+(i+1)+" | "+cs[i].text+" | "+cs[i].votes+"점 | "+(cs[i].from||"")+" |");
+    if(cs.length) L.splice(L.length-cs.length,0,"| 순위 | 의견 | 스티커 | 말한 사람 |","|---|---|---|---|");
+    L.push("");
+    L.push("## 2. 되풀이된 말");
+    L.push("");
+    var ka=kwArr().slice(0,15);
+    L.push(ka.length?ka.map(function(x){return x[0]+"("+x[1]+")";}).join(" · "):"(없음)");
+    L.push("");
+    L.push("## 3. 표시해 둔 발언 (★)");
+    L.push("");
+    var st=S.utts.filter(function(u){return u.star;});
+    if(!st.length) L.push("(없음)");
+    st.forEach(function(u){ L.push("- "+u.t); });
+  } else {
+    L.push("# 회의 기록 — "+stamp());
+    L.push("");
+    L.push("- 건명: "+$("inTable").value+" / 안건: "+$("inTeam").value);
+    L.push("- 오늘의 안건: "+(topic||"(미입력)"));
+    L.push("- 참석: "+(S.people.length?S.people.join(", "):"(미입력)"));
+    L.push("");
+    L.push("## 02_의사결정");
+    L.push("");
+    if(!S.dec.length) L.push("(없음)");
+    S.dec.forEach(function(x,i){ L.push((i+1)+". "+x.text+(x.spk?"  — "+x.spk:"")); });
+    L.push("");
+    L.push("## 할 일");
+    L.push("");
+    if(!S.todo.length) L.push("(없음)");
+    else { L.push("| 할 일 | 담당 | 기한 |"); L.push("|---|---|---|");
+      S.todo.forEach(function(x){ L.push("| "+x.text+" | "+(x.spk||"")+" |  |"); }); }
+    L.push("");
+    L.push("## 04_미결");
+    L.push("");
+    if(!S.open.length) L.push("(없음)");
+    S.open.forEach(function(x,i){ L.push("- "+x.text+(x.spk?"  ("+x.spk+")":"")); });
+    L.push("");
+    L.push("## 표시해 둔 발언 (★)");
+    L.push("");
+    var st2=S.utts.filter(function(u){return u.star;});
+    if(!st2.length) L.push("(없음)");
+    st2.forEach(function(u){ L.push("- "+(u.spk?"**"+u.spk+"** ":"")+u.t); });
+  }
+  L.push("");
+  var byTime=S.talkTot>30000;
+  L.push("## 말한 양 ("+(byTime?"마이크로 잰 시간 기준":"글자 수 기준")+" · 이름을 지정한 발언만)");
+  L.push("");
+  var B=balance(), any=false;
+  for(var pi=0;pi<S.people.length;pi++){
+    var pn=S.people[pi];
+    if(byTime){
+      var tv=S.talk[pn]||0;
+      if(tv){ any=true; L.push("- "+pn+" : "+Math.round(tv/S.talkTot*100)+"% ("+secTxt(tv)+")"); }
+    } else {
+      var pv=B.by[pn]||0;
+      if(pv){ any=true; L.push("- "+pn+" : "+(B.tot?Math.round(pv/B.tot*100):0)+"% ("+pv+"자)"); }
+    }
+  }
+  if(B.ovl) L.push("- 겹말(여러 명 동시, 추정) : "+Math.round(B.ovl/B.tot*100)+"% ("+B.ovl+"자)");
+  if(!any && !B.ovl) L.push("(말한 사람을 지정한 발언이 없습니다)");
+  L.push("");
+  L.push("---");
+  L.push("");
+  L.push("## 전체 발언");
+  L.push("");
+  S.utts.forEach(function(u){
+    L.push("- `"+hhmm(u.at)+"` ["+u.cls+"] "+(u.spk?"**"+u.spk+"** ":"")+(u.ovl?"_(겹말?)_ ":"")+u.t+(u.star?" ★":"")+(u.sim?" _(시뮬)_":""));
+  });
+  L.push("");
+  L.push("> 지연 평균 "+(S.lat.length?(S.lat.reduce(function(a,b){return a+b;},0)/S.lat.length/1000).toFixed(1):"–")+"초 · 브라우저 내장 음성인식 · 분류와 키워드는 규칙 기반");
+  // 파일이름은 영문으로 둔다 — 한글 이름은 브라우저에 따라 「download」 로 떨어진다(실측)
+  dl((S.mode==="W"?"workshop_":"meeting_")+stamp().replace(/-/g,"")+".md", L.join("\n"));
+  say("회의록을 내려받았습니다.","ok");
+}
+
+/* ================= 서버에 붙기 =================
+   기기 → 서버 : POST /ingest   ·   서버 → 기기 : SSE /events
+   오디오를 보내지 않는다. **알아들은 글자만** 보낸다 — 그래서 약한 와이파이에서도 돈다.
+   못 보내면 버리지 않고 줄을 세워 두었다가 붙으면 따라잡는다. */
+var NET = {
+  url:"", room:"기본", role:"both", on:false, es:null, seq:0,
+  dev:"d"+Math.floor(performance.now()*1000%1e9).toString(36)+Math.floor(performance.timeOrigin%1e6).toString(36),
+  q:[], sending:false, applied:{}, fails:0, timer:null
+};
+function netState(t,kind){
+  var e=$("netState"); if(!e) return;
+  e.textContent=t; e.style.color = kind==="ok"?"var(--ok)":(kind==="bad"?"var(--bad)":"var(--tx3)");
+}
+function opId(){ return NET.dev+"-"+(++NET.seq); }
+function push(type, data, oid){
+  // 보여주기 전용 기기는 마이크가 없으니 「발언」은 안 보낸다.
+  // 그러나 퍼실리테이터가 그 화면에서 채택·투표·단계를 누를 수 있어야 하므로 나머지는 보낸다.
+  if(!NET.on) return;
+  if(NET.role==="display" && type==="utt") return;
+  NET.q.push({oid:oid||opId(), dev:NET.dev, type:type, d:data});
+  flush();
+}
+function flush(){
+  if(!NET.on || NET.sending || !NET.q.length) return;
+  NET.sending=true;
+  var batch=NET.q.slice(0,200);
+  fetch(NET.url+"/ingest",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({sid:NET.room, dev:NET.dev, ops:batch})})
+  .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+  .then(function(){ NET.q=NET.q.slice(batch.length); NET.fails=0; NET.sending=false;
+    netState("붙어 있음 · 밀린 것 "+NET.q.length,"ok"); if(NET.q.length) flush(); })
+  .catch(function(){ NET.sending=false; NET.fails++;
+    netState("서버가 안 잡힙니다 — 밀린 것 "+NET.q.length+"건은 안 버립니다","bad"); });
+}
+function applyOp(o){
+  if(!o || o.dev===NET.dev) return;                 // 내가 보낸 것은 다시 안 받는다
+  if(NET.applied[o.oid]) return; NET.applied[o.oid]=1;
+  var d=o.d||{};
+  if(o.type==="utt"){
+    if(S.utts.some(function(u){ return u.uid===o.oid; })) return;
+    var u={ id:++S.seq, uid:o.oid, t:d.t, cls:d.cls||classify(d.t), at:new Date(d.at||o.at),
+            lat:d.lat||0, sim:!!d.sim, ovl:!!d.ovl, spk:d.spk||null, table:d.table||null,
+            star:false, used:false, hint:hint(d.t) };
+    S.utts.push(u); S.utts.sort(function(a,b){return a.at-b.at;});
+    if(u.cls!=="잡담"){ var ks=tokens(u.t),sn={}; for(var i=0;i<ks.length;i++){ if(sn[ks[i]])continue; sn[ks[i]]=1; S.kw[ks[i]]=(S.kw[ks[i]]||0)+1; } }
+    rebuildStream(); renderRight(); renderStats(); renderPeople();
+  }
+  else if(o.type==="card"){ if(!S.cards.some(function(c){return c.uid===o.oid;})) { S.cards.push({id:++S.seq, uid:o.oid, text:d.text, votes:d.votes||0, from:d.from||null}); renderRight(); } }
+  else if(o.type==="vote"){ for(var v=0;v<S.cards.length;v++) if(S.cards[v].uid===d.uid){ S.cards[v].votes++; } renderRight(); }
+  else if(o.type==="bucket"){ var arr={dec:S.dec,todo:S.todo,open:S.open}[d.kind];
+    if(arr && !arr.some(function(x){return x.uid===o.oid;})){ arr.push({id:++S.seq, uid:o.oid, text:d.text, spk:d.spk||null}); renderRight(); renderStats(); } }
+  else if(o.type==="topic"){ $("topicTx").textContent=d.text||""; }
+  else if(o.type==="stage"){ if(S.stages[d.idx]){ S.stageIdx=d.idx; if(d.m) S.stages[d.idx].m=d.m; S.stageStart=Date.now()-(d.elapsed||0); renderStages(); } }
+  else if(o.type==="people"){ S.people=d.list||[]; renderPeople(); }
+  else if(o.type==="edit"){ for(var e=0;e<S.utts.length;e++) if(S.utts[e].uid===d.uid){ S.utts[e].t=d.text; S.utts[e].cls=classify(d.text); S.utts[e].hint=hint(d.text); } rebuildKw(); rebuildStream(); renderRight(); }
+  else if(o.type==="del"){ S.utts=S.utts.filter(function(u){ return u.uid!==d.uid; }); rebuildKw(); rebuildStream(); renderStats(); }
+}
+function netConnect(){
+  var url=$("inSrv").value.trim().replace(/\/+$/,"");
+  if(!url){ netState("주소를 넣어 주십시오","bad"); return; }
+  NET.url=url; NET.room=$("inRoom").value.trim()||"기본"; NET.role=$("inRole").value; NET.on=true;
+  if(NET.es){ try{NET.es.close();}catch(e){} }
+  netState("붙는 중…");
+  var src=new EventSource(url+"/events?sid="+encodeURIComponent(NET.room)+"&since=0");
+  NET.es=src;
+  src.onopen=function(){ netState("붙어 있음","ok"); say("서버에 붙었습니다 — 방 「"+NET.room+"」","ok"); flush(); };
+  src.onmessage=function(ev){
+    try{ var m=JSON.parse(ev.data); (m.ops||[]).forEach(applyOp); }catch(e){}
+  };
+  src.onerror=function(){ netState("연결이 끊겼습니다 — 다시 붙는 중","bad"); };
+  if(NET.role==="display"){ if(S.restart) stopMic(); $("btnMic").disabled=true; $("btnMic").textContent="보여주기 전용"; }
+  else { $("btnMic").disabled=false; }
+  if(!NET.timer) NET.timer=setInterval(flush,3000);
+  $("bRoom").style.display="";
+  $("roomTx").textContent=NET.room+" · "+({both:"듣기+보여주기",collect:"듣기만",display:"보여주기만"}[NET.role]);
+}
+function netDisconnect(){
+  NET.on=false; if(NET.es){ try{NET.es.close();}catch(e){} NET.es=null; }
+  if(NET.timer){ clearInterval(NET.timer); NET.timer=null; }
+  $("btnMic").disabled=false; $("bRoom").style.display="none";
+  netState("혼자 쓰는 중"); say("서버에서 끊었습니다.");
+}
+$("btnConn").onclick=netConnect;
+$("btnDisconn").onclick=netDisconnect;
+
+/* ================= 마이크 확인 =================
+   브라우저 내장 인식은 「크롬이 기본으로 정한 마이크」 하나만 쓴다. 페이지에서 고를 수 없다.
+   그래서 어떤 마이크들이 붙어 있고 지금 무엇이 잡히는지 보여주기만 한다. */
+$("btnMics").onclick=async function(){
+  try{
+    var st=await navigator.mediaDevices.getUserMedia({audio:true});
+    var cur=st.getAudioTracks()[0] ? st.getAudioTracks()[0].label : "";
+    st.getTracks().forEach(function(t){ t.stop(); });
+    var ds=await navigator.mediaDevices.enumerateDevices();
+    var ins=ds.filter(function(d){ return d.kind==="audioinput"; });
+    $("micNow").innerHTML = cur ? '지금 잡히는 마이크 → <b style="color:var(--ok)">'+esc(cur)+'</b>' : "확인하지 못했습니다.";
+    var h="이 기기에 붙어 있는 마이크 "+ins.length+"개<br>";
+    for(var i=0;i<ins.length;i++) h+="· "+esc(ins[i].label||"(이름 없음)")+"<br>";
+    $("micList").innerHTML=h;
+  }catch(e){ $("micNow").innerHTML='<b style="color:var(--bad)">마이크 권한이 없습니다.</b> 주소창 왼쪽 자물쇠에서 허용해 주십시오.'; }
+};
+
+/* ================= 기록 파일 저장 · 합치기 ================= */
+function snapshot(){
+  return {
+    형식:"jumin-dashboard-v1", 모드:S.mode, 기기주인:$("inOwner").value.trim()||null,
+    저장시각:new Date().toISOString(),
+    건명:$("inTable").value, 팀명:$("inTeam").value, 주제:$("topicTx").textContent.trim(),
+    참석자:S.people,
+    발언:S.utts.map(function(u){ return {시각:u.at.toISOString(), 내용:u.t, 분류:u.cls, 사람:u.spk, 별:u.star, 겹말:u.ovl, 지연ms:u.lat, 시뮬:u.sim}; }),
+    카드:S.cards, 결정:S.dec, 할일:S.todo, 미결:S.open
+  };
+}
+$("btnJson").onclick=function(){
+  var own=($("inOwner").value.trim()||"기기").replace(/[^0-9A-Za-z가-힣]/g,"");
+  dl("record_"+stamp().replace(/-/g,"")+".json", JSON.stringify(snapshot(),null,2), "application/json");
+  say("기록 파일을 저장했습니다. 상대 기기 파일과 같이 「파일 골라 합치기」에 넣으십시오.","ok");
+};
+$("btnMergePick").onclick=function(){ $("mergeFiles").click(); };
+$("mergeFiles").onchange=function(){
+  var files=Array.prototype.slice.call(this.files||[]); if(!files.length) return;
+  var got=[], done=0;
+  files.forEach(function(f){
+    var r=new FileReader();
+    r.onload=function(){
+      try{ got.push(JSON.parse(r.result)); }catch(e){ say("「"+f.name+"」 은(는) 읽을 수 없는 파일입니다.","err"); }
+      if(++done===files.length) doMerge(got);
+    };
+    r.readAsText(f);
+  });
+  this.value="";
+};
+function doMerge(list){
+  if(!list.length){ say("합칠 것이 없습니다.","err"); return; }
+  var seen={}, all=[], newPeople=S.people.slice();
+  // 지금 화면에 있는 것도 같이 합친다
+  for(var i=0;i<S.utts.length;i++){
+    var u=S.utts[i], k=u.at.getTime()+"|"+u.t;
+    if(seen[k]) continue; seen[k]=1; all.push(u);
+  }
+  for(var f=0;f<list.length;f++){
+    var d=list[f]; if(!d || !d.발언) continue;
+    var owner=d.기기주인||null;
+    (d.참석자||[]).forEach(function(n){ if(newPeople.indexOf(n)<0) newPeople.push(n); });
+    if(owner && newPeople.indexOf(owner)<0) newPeople.push(owner);
+    for(var j=0;j<d.발언.length;j++){
+      var x=d.발언[j], t=new Date(x.시각), key=t.getTime()+"|"+x.내용;
+      if(seen[key]) continue; seen[key]=1;
+      all.push({ id:++S.seq, t:x.내용, cls:x.분류||classify(x.내용), at:t, lat:x.지연ms||0,
+        sim:!!x.시뮬, ovl:!!x.겹말, spk:(x.겹말?null:(x.사람||owner||null)), star:!!x.별, used:false, hint:hint(x.내용) });
+    }
+    // 카드·결정·할일·미결도 이어 붙인다
+    (d.카드||[]).forEach(function(c){ S.cards.push({id:++S.seq, text:c.text, votes:c.votes||0, from:c.from||owner}); });
+    (d.결정||[]).forEach(function(c){ S.dec.push({id:++S.seq, text:c.text, spk:c.spk||owner}); });
+    (d.할일||[]).forEach(function(c){ S.todo.push({id:++S.seq, text:c.text, spk:c.spk||owner}); });
+    (d.미결||[]).forEach(function(c){ S.open.push({id:++S.seq, text:c.text, spk:c.spk||owner}); });
+  }
+  all.sort(function(a,b){ return a.at-b.at; });
+  S.utts=all; S.people=newPeople;
+  rebuildKw(); rebuildStream(); renderRight(); renderStats(); renderPeople();
+  say("파일 "+list.length+"개를 시각 순으로 합쳤습니다 — 발언 "+S.utts.length+"건 · 사람 "+S.people.length+"명","ok");
+}
+function rebuildStream(){
+  var st=$("stream"), old=st.querySelectorAll(".utt");
+  for(var i=0;i<old.length;i++) old[i].remove();
+  var iv=$("interim");
+  for(var j=0;j<S.utts.length;j++){          // 오래된 것이 아래로 가도록 역순으로 꽂는다
+    var u=S.utts[j], d=document.createElement("div");
+    d.className="utt "+u.cls+(u.star?" star":"")+(u.used?" used":"");
+    d.dataset.id=u.id; d.innerHTML=uttHTML(u);
+    iv.parentNode.insertBefore(d, iv.nextSibling);
+  }
+  $("cUtt").textContent=S.utts.length+"건";
+  $("empty").style.display=S.utts.length?"none":"";
+}
+
+/* ================= 조작 연결 ================= */
+$("btnMic").onclick=function(){ S.restart?stopMic():startMic(); };
+$("btnSim").onclick=runSim;
+$("btnSave").onclick=exportMd;
+$("btnUndo").onclick=function(){
+  if(!S.undo){ say("되돌릴 것이 없습니다."); return; }
+  S.utts.splice(S.undo.i,0,S.undo.u);
+  var el=document.createElement("div"); el.className="utt "+S.undo.u.cls; el.dataset.id=S.undo.u.id;
+  el.innerHTML=uttHTML(S.undo.u);
+  var iv=$("interim"); iv.parentNode.insertBefore(el, iv.nextSibling);
+  S.undo=null; rebuildKw(); $("cUtt").textContent=S.utts.length+"건"; renderRight(); renderStats(); say("살렸습니다.","ok");
+};
+$("btnSetup").onclick=function(){ $("setup").classList.toggle("on"); };
+$("btnSetupClose").onclick=function(){ $("setup").classList.remove("on"); loadDict(); say("사전을 적용했습니다.","ok"); };
+$("dict").onchange=loadDict;
+$("btnTV").onclick=function(){ document.body.classList.toggle("tv"); };
+$("tvexit").onclick=function(){ document.body.classList.remove("tv"); };
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.isContentEditable) return;
+  if(e.key==="t"||e.key==="T") document.body.classList.toggle("tv");
+  if(e.key==="Escape") document.body.classList.remove("tv");
+  if(e.key==="s"||e.key==="S"){ var last=S.utts[S.utts.length-1]; if(last){ last.star=!last.star; redrawUtt(last); } }
+  if(e.key>="1" && e.key<="9"){          // 숫자키로 말한 사람 빠르게 바꾸기
+    var idx=+e.key-1;
+    if(S.people[idx]){ S.curSpk=(S.curSpk===S.people[idx])?null:S.people[idx]; renderPeople();
+      say(S.curSpk?("이제 「"+S.curSpk+"」 차례로 적힙니다."):"말한 사람 지정을 풀었습니다."); }
+  }
+  if(e.key===" "){ e.preventDefault(); $("btnMic").click(); }
+});
+setInterval(function(){ tick(); silenceCheck(); renderStats(); },1000);
+
+/* ================= 시작 ================= */
+(function init(){
+  $("dict").value=DICT_DEFAULT; loadDict();
+  setMode("W"); setState("대기");
+  $("topicTx").addEventListener("blur",function(){ push("topic",{text:this.textContent.trim()}); });
+
+  var served = (location.protocol==="http:"||location.protocol==="https:");
+  if(served) $("inSrv").value=location.origin;
+
+  // 주소에 값이 붙어 있으면(예전 방식) 그대로 따른다
+  var q=new URLSearchParams(location.search);
+  if(served && q.get("room")){
+    $("inRoom").value=q.get("room");
+    if(q.get("table")) $("inTable").value=q.get("table");
+    if(q.get("role")) $("inRole").value=q.get("role");
+    if(q.get("role")==="collect") setMode("W");
+    setTimeout(netConnect,300);
+    return;
+  }
+  // 그렇지 않으면 시작 화면을 띄운다
+  showStart(served);
+})();
+
+/* ================= 시작 화면 ================= */
+function todayRoom(){
+  var d=new Date();
+  return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+}
+function showStart(served){
+  var st=$("start");
+  $("sRoom").value = todayRoom();
+  var tiles="";
+  for(var i=1;i<=10;i++) tiles+='<button data-go="table" data-t="'+i+'">'+i+'조</button>';
+  $("sTiles").innerHTML=tiles;
+  if(served){
+    $("sAddr").innerHTML='이 주소를 다른 기기에서 그대로 열면 됩니다 → <b style="color:var(--ac)">'+esc(location.host)+'</b>';
+  } else {
+    $("sAddr").innerHTML='<b style="color:var(--warn)">파일로 열었습니다.</b> 다른 기기와 같이 쓰려면 서버 주소로 여십시오.';
+    st.querySelectorAll('[data-go="host"],[data-go="table"]').forEach(function(b){ b.disabled=true; b.style.opacity=.35; });
+  }
+  st.className="on";
+}
+$("start").addEventListener("click", function(e){
+  var b=e.target.closest("button[data-go]"); if(!b) return;
+  var go=b.dataset.go, roomName=$("sRoom").value.trim()||todayRoom();
+  $("inRoom").value=roomName;
+  if(go==="solo"){ $("start").className=""; say("혼자 쓰는 중입니다. 「설정」에서 서버에 붙을 수 있습니다."); return; }
+  if(go==="meet"){ setMode("M"); $("inRole").value="both"; $("inTable").value="회의"; }
+  if(go==="host"){ setMode("W"); $("inRole").value="both"; $("inTable").value=""; }
+  if(go==="table"){ setMode("W"); $("inRole").value="collect"; $("inTable").value=b.dataset.t; $("inTeam").value=b.dataset.t+"조"; }
+  $("start").className="";
+  if(!$("inSrv").value.trim()){ say("서버 없이 혼자 쓰는 중입니다."); return; }   // 파일로 연 경우
+  netConnect();
+  if(go==="table") say(b.dataset.t+"조로 들어왔습니다. 「마이크 시작」을 누르고 말하면 됩니다.","ok");
+  if(go==="host") say("진행자 화면입니다. 조별 기기가 붙으면 오른쪽에 조별 존이 생깁니다.","ok");
+});
+(function(){
+  if(!SR) banner('<b>이 브라우저는 실시간 음성인식을 지원하지 않습니다.</b> <b>크롬</b> 또는 <b>엣지</b>로 여십시오.');
+  else if(location.protocol==="file:") say("파일로 직접 여셨습니다. 마이크가 안 잡히면 화면 안내대로 한 줄만 실행하십시오.");
+})();
+</script>
+</body>
+</html>
