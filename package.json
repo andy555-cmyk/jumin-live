@@ -1,0 +1,10 @@
+{
+  "name": "jumin-live",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "주민의견 실시간 대시보드 — 워크숍·회의",
+  "main": "server.mjs",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=18" }
+}
