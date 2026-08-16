@@ -1202,7 +1202,7 @@ function exportMd(){
    오디오를 보내지 않는다. **알아들은 글자만** 보낸다 — 그래서 약한 와이파이에서도 돈다.
    못 보내면 버리지 않고 줄을 세워 두었다가 붙으면 따라잡는다. */
 var NET = {
-  url:"", room:"기본", role:"both", on:false, es:null, seq:0,
+  url:"", room:"기본", role:"both", on:false, es:null, seq:0, lastSeq:0,
   dev:"d"+Math.floor(performance.now()*1000%1e9).toString(36)+Math.floor(performance.timeOrigin%1e6).toString(36),
   q:[], sending:false, applied:{}, fails:0, timer:null
 };
@@ -1254,19 +1254,34 @@ function applyOp(o){
   else if(o.type==="edit"){ for(var e=0;e<S.utts.length;e++) if(S.utts[e].uid===d.uid){ S.utts[e].t=d.text; S.utts[e].cls=classify(d.text); S.utts[e].hint=hint(d.text); } rebuildKw(); rebuildStream(); renderRight(); }
   else if(o.type==="del"){ S.utts=S.utts.filter(function(u){ return u.uid!==d.uid; }); rebuildKw(); rebuildStream(); renderStats(); }
 }
+/* 서버가 걸어둔 줄은 요금제에 따라 몇 분마다 끊긴다(하비 5분 · 프로 30분).
+   끊길 때마다 처음부터 다 받으면 낭비다. **받은 데까지(lastSeq)만 이어서 받는다.**
+   그래서 5분 제한이 있어도 실제로는 표가 안 난다. */
+function netOpen(){
+  if(NET.es){ try{ NET.es.close(); }catch(e){} }
+  var src=new EventSource(NET.url+"/events?sid="+encodeURIComponent(NET.room)+"&since="+NET.lastSeq);
+  NET.es=src;
+  src.onopen=function(){ netState("붙어 있음","ok"); flush(); };
+  src.onmessage=function(ev){
+    try{
+      var m=JSON.parse(ev.data);
+      (m.ops||[]).forEach(function(o){ if(o.seq>NET.lastSeq) NET.lastSeq=o.seq; applyOp(o); });
+    }catch(e){}
+  };
+  src.onerror=function(){
+    try{ src.close(); }catch(e){}
+    if(!NET.on) return;
+    netState("잠깐 끊겼습니다 — 받은 데까지 이어서 다시 붙는 중","bad");
+    setTimeout(function(){ if(NET.on && NET.es===src) netOpen(); },1200);
+  };
+}
 function netConnect(){
   var url=$("inSrv").value.trim().replace(/\/+$/,"");
   if(!url){ netState("주소를 넣어 주십시오","bad"); return; }
   NET.url=url; NET.room=$("inRoom").value.trim()||"기본"; NET.role=$("inRole").value; NET.on=true;
-  if(NET.es){ try{NET.es.close();}catch(e){} }
   netState("붙는 중…");
-  var src=new EventSource(url+"/events?sid="+encodeURIComponent(NET.room)+"&since=0");
-  NET.es=src;
-  src.onopen=function(){ netState("붙어 있음","ok"); say("서버에 붙었습니다 — 방 「"+NET.room+"」","ok"); flush(); };
-  src.onmessage=function(ev){
-    try{ var m=JSON.parse(ev.data); (m.ops||[]).forEach(applyOp); }catch(e){}
-  };
-  src.onerror=function(){ netState("연결이 끊겼습니다 — 다시 붙는 중","bad"); };
+  netOpen();
+  say("서버에 붙었습니다 — 방 「"+NET.room+"」","ok");
   if(NET.role==="display"){ if(S.restart) stopMic(); $("btnMic").disabled=true; $("btnMic").textContent="보여주기 전용"; }
   else { $("btnMic").disabled=false; }
   if(!NET.timer) NET.timer=setInterval(flush,3000);
