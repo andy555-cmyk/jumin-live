@@ -163,6 +163,7 @@ section{background:var(--bg);display:flex;flex-direction:column;min-height:0;min
 /* ---------- 참석자 칸 ---------- */
 #people{flex:0 0 auto;border-top:1px solid var(--line);background:var(--panel2);padding:.55em 1em .65em}
 .plabel{display:flex;align-items:center;gap:.5em;font-size:.72em;color:var(--tx3);font-weight:700;margin-bottom:.45em}
+.plabel>span:first-child,.plabel .cnt2{white-space:nowrap}
 .plabel .cnt2{color:var(--pu);font-weight:800}
 .plabel .phint{margin-left:auto;font-weight:500}
 #pbtns{display:flex;flex-wrap:wrap;gap:.35em;min-height:2em;align-content:flex-start;
@@ -248,6 +249,35 @@ body.tv #tvexit{display:block}
   padding:.75em 0;font-weight:800;font-size:1.05em}
 .stiles button:hover{background:var(--ok);border-color:var(--ok);color:#07131f}
 @media(max-width:520px){.sbox{padding:1.1em}.sbox h1{font-size:1.25em}}
+
+/* ==================== 밝은 화면 ====================
+   빔·형광등 밝은 회의실에서는 어두운 화면이 안 보인다.
+   색을 한 곳(변수)에서만 바꾸고, 어두운 색이 박혀 있던 자리만 따로 덮는다. */
+body.light{
+  --bg:#f4f6fa; --panel:#ffffff; --panel2:#eceff5; --line:#d6dde8;
+  --tx:#16202e; --tx2:#4a5666; --tx3:#7d8a9c;
+  --ac:#1667cc; --ok:#0f7a47; --warn:#a86a05; --bad:#c62b33; --pu:#6d34b0;
+}
+body.light .btn:hover{background:#e2e8f1;border-color:#b9c4d3}
+body.light .btn.primary{color:#fff}
+body.light .btn.stop{color:#fff}
+body.light .modesw button.on,
+body.light .stg.on,
+body.light .tbl,
+body.light .stiles button:hover,
+body.light .sbtn:hover,
+body.light .vote:hover{color:#fff}
+body.light .pchip:hover{border-color:#b9c4d3}
+body.light .pchip.on button,body.light .pchip.on .pct{color:#fff}
+body.light .utt.잡담{border-left-color:#dfe5ee}
+body.light .utt .tx[contenteditable="true"]{background:#eaf2ff}
+body.light .body::-webkit-scrollbar-thumb{background:#c3cdda}
+body.light #start{background:#e8ecf3}
+body.light .sbox{box-shadow:0 20px 60px #0002}
+body.light #setup{box-shadow:0 12px 40px #0002}
+body.light #banner code,body.light #setup code{background:#10241a;color:#7ee2a8}
+body.light .lvl i.hot{background:var(--warn)}
+body.light .card,body.light .kw,body.light .zone{box-shadow:0 1px 2px #0000000d}
 </style>
 </head>
 <body>
@@ -343,6 +373,7 @@ body.tv #tvexit{display:block}
   <button class="btn hideTV" id="btnUndo">되돌리기</button>
   <button class="btn hideTV" id="btnSave">회의록 내보내기</button>
   <button class="btn hideTV" id="btnSetup">설정</button>
+  <button class="btn hideTV" id="btnLight">☀ 밝게</button>
   <button class="btn hideTV" id="btnTV">TV 모드 (T)</button>
   <div id="silence">30초째 조용합니다</div>
   <div id="overlap">여러 명이 동시에 말하는 것 같습니다 — 한 분씩</div>
@@ -1405,6 +1436,15 @@ $("btnSetupClose").onclick=function(){ $("setup").classList.remove("on"); loadDi
 $("dict").onchange=loadDict;
 $("btnTV").onclick=function(){ document.body.classList.toggle("tv"); };
 $("tvexit").onclick=function(){ document.body.classList.remove("tv"); };
+/* 밝게/어둡게 — 주소 뒤에 ?light=1 을 붙이면 처음부터 밝게 열린다 */
+function setLight(on){
+  document.body.classList.toggle("light", !!on);
+  $("btnLight").textContent = on ? "🌙 어둡게" : "☀ 밝게";
+  var u=new URL(location.href);
+  if(on) u.searchParams.set("light","1"); else u.searchParams.delete("light");
+  history.replaceState(null,"",u);
+}
+$("btnLight").onclick=function(){ setLight(!document.body.classList.contains("light")); };
 document.addEventListener("keydown",function(e){
   if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"||e.target.isContentEditable) return;
   if(e.key==="t"||e.key==="T") document.body.classList.toggle("tv");
@@ -1427,6 +1467,7 @@ setInterval(function(){ tick(); silenceCheck(); renderStats(); },1000);
 
   var served = (location.protocol==="http:"||location.protocol==="https:");
   if(served) $("inSrv").value=location.origin;
+  if(new URLSearchParams(location.search).get("light")==="1") setLight(true);
 
   // 주소에 값이 붙어 있으면(예전 방식) 그대로 따른다
   var q=new URLSearchParams(location.search);
